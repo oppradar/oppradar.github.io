@@ -76,6 +76,8 @@ def assess(post,now,cfg):
     if post.get("inactive") or age< -0.1 or age>cfg['watch_hours']:
         return None
     title,body=post['title'],post['text']
+    if '//www.freelancer.com/' in post['url'] and post['kind']!='freelancer':
+        return None  # older feed copies without a verified client country
     content=body if body.startswith(title) else title+' '+body
     t=content.casefold().replace('’',"'")
     words=TAGS.sub(')',t)
