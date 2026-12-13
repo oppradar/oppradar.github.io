@@ -1,14 +1,39 @@
 """Static public site: index.html, feed.json and feed.xml. No accounts, no server, no tracking."""
 import json
 import os
+import re
 from pathlib import Path
 from xml.sax.saxutils import escape
 
 ROOT=Path(__file__).resolve().parent
+TOOLS={'n8n':r'n8n','Make':r'make\.com|integromat','Zapier':r'zapier','GoHighLevel':r'gohighlevel|go ?high ?level|\bghl\b',
+       'HubSpot':r'hubspot','Salesforce':r'salesforce','Zoho':r'zoho','Pipedrive':r'pipedrive','Airtable':r'airtable',
+       'OpenAI':r'openai|chatgpt|\bgpt','Claude':r'\bclaude\b|anthropic','Gemini':r'\bgemini\b','LangChain':r'langchain|langgraph',
+       'Vapi':r'\bvapi\b','Retell':r'\bretell\b','Twilio':r'twilio','WhatsApp':r'whatsapp','Voiceflow':r'voiceflow',
+       'Botpress':r'botpress','ManyChat':r'manychat','Shopify':r'shopify','Google Sheets':r'google sheets?',
+       'Notion':r'\bnotion\b','Slack':r'\bslack\b','Calendly':r'calendly','Supabase':r'supabase','Power Automate':r'power automate',
+       'UiPath':r'uipath','Apollo':r'apollo\.io|\bapollo\b','Clay':r'clay\.com'}
+# Rough conversion for the budget filter only. Cards always show the original figures.
+TO_USD={'$':1,'usd':1,'us$':1,'£':1.27,'gbp':1.27,'€':1.08,'eur':1.08,'₹':0.012,'inr':0.012,'cad':0.73,'aud':0.65}
+MARKETPLACES=('freelancer.com','upwork.com','fiverr.com','peopleperhour.com','contra.com')
+
+def budget_usd(amounts):
+    '''Largest stated project budget in approximate US dollars, or None for rates and unknowns.'''
+    best=None
+    for a in amounts:
+        if re.search(r'/|\bper\b',a,re.I):
+            continue
+        cur=re.search(r'us\$|[$£€₹]|\b(?:usd|gbp|eur|inr|cad|aud)\b',a,re.I)
+        if not cur:
+            continue
+        for num,k in re.findall(r'(\d[\d,]*(?:\.\d+)?)\s?([kK])?\b',a):
+            value=float(num.replace(',',''))*(1000 if k else 1)*TO_USD[cur.group().lower()]
+            best=value if best is None else max(best,value)
+    return None if best is None else round(best)
 BADGES={'amount mentioned':'Budget stated','fast payment language':'Fast pay','urgent language':'Urgent',
         'bounded scope':'One-off','few replies':'Few replies'}
 CAUTIONS={'check bounty funding and acceptance':'Bounty: paid only if accepted','slow payment terms':'Slow payment terms',
-          'platform payout rules':'Marketplace payout rules','rate may not be total':'Rate, not a total',
+          'platform payout rules':'Marketplace: bidding and fees','rate may not be total':'Rate, not a total',
           'small amount':'Small amount','check payment method':'Crypto or unusual payment',
           'longer engagement':'Longer engagement','location or language restricted':'Location or language limits',
           'check eligibility and onboarding':'Onboarding required','preview only':'Short preview: open the post',
@@ -52,10 +77,17 @@ def public(items,cfg):
             excerpt='…'+excerpt.split(' ',1)[1]  # the excerpt was cut from the middle of the post
         if len(excerpt)>320:
             excerpt=excerpt[:317].rsplit(' ',1)[0]+'…'
-        out.append(dict(id=p['id'],title=p['title'],url=p['url'],source=p['source'].split(' / ')[0],
+        text=(p['title']+' '+p['text']).casefold()
+        host=p['url'].split('/')[2]
+        market=any(host==m or host.endswith('.'+m) for m in MARKETPLACES)
+        badges=[BADGES[s] for s in p['signals'] if s in BADGES]
+        if not market:
+            badges.insert(0,'Direct request')
+        out.append(dict(id=p['id'],marketplace=market,budget_usd=budget_usd(p['amount_mentions']),
+                        tools=[k for k,v in TOOLS.items() if re.search(v,text)],title=p['title'],url=p['url'],source=p['source'].split(' / ')[0],
                         published=p['published'],score=p['score'],categories=[p['category']] if p.get('category') else p['skills'],
                         amounts=p['amount_mentions'],timing=p['timing'],replies=p['replies'],
-                        badges=[BADGES[s] for s in p['signals'] if s in BADGES],
+                        badges=badges,
                         cautions=[CAUTIONS.get(c,c) for c in p['checks'] if c not in HIDDEN],excerpt=excerpt))
     out.sort(key=lambda a:a['published'],reverse=True)
     return out[:site.get('max_items',500)]
@@ -87,7 +119,7 @@ def publish(items,status,cfg,out):
         fam['total']+=1
         fam['checked']=max(fam['checked'],f['checked'] or 0)
     meta=dict(generated=status['generated'],title=title,tagline=site.get('tagline',''),
-              window_days=round(cfg['watch_hours']/24),count=len(rows),
+              window_days=round(cfg['watch_hours']/24),count=len(rows),min_budget=site.get('min_budget_usd',0),
               healthy=status['healthy'],configured=status['configured'],sources=list(families.values()))
     payload=dump(dict(meta=meta,items=rows))
     for ch in '<>&':  # keep listing text from closing the script element

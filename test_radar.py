@@ -23,24 +23,32 @@ class Ranking(unittest.TestCase):
         p=score()
         self.assertEqual((p['lane'],p['timing'],p['amount_mentions']),('priority','fast terms mentioned',['£550']))
     def test_urgent_only(self):
-        p=score('Need someone to build a dashboard today')
+        p=score('Need someone to build an n8n workflow today')
         self.assertEqual((p['timing'],p['lane']),('unknown','review'))
     def test_delayed(self):
-        self.assertEqual(score('Hiring an Excel developer today for £550, net 30')['lane'],'watch')
+        self.assertEqual(score('Hiring a Zapier expert today for £550, net 30')['lane'],'watch')
         self.assertEqual(score(link='https://www.upwork.com/jobs/123')['lane'],'watch')
-        self.assertEqual(score('Paid Python bounty $800 after merge')['lane'],'watch')
+        self.assertEqual(score('Paid bounty $800 to automate our invoice workflow, after merge')['lane'],'watch')
     def test_sellers_and_exclusions(self):
         for text in ('[For hire] Python developer £550 today','Need someone to fix this Excel spreadsheet for free only','Need a full-time developer £550','Need someone for a Python bug bounty £550','Looking to hire an Excel freelancer but found someone'):
             self.assertIsNone(score(text),text)
     def test_focus(self):
         self.assertIsNone(score('Need someone to walk my dog today, will pay £550'))
-        p=score('Looking to hire someone to build a RAG chatbot with OpenAI. Budget $800')
-        self.assertEqual(p['skills'][0],'AI & LLM')
-        self.assertIn('location or language restricted',score('Hiring a Python developer £550 today, US only')['checks'])
-        self.assertIsNone(score('[Bounty Proposal] Python importer $300'))
+        p=score('Looking to hire someone to build a RAG chatbot with OpenAI for our clinic. Budget $800')
+        self.assertEqual(p['skills'],['Chatbots & voice agents','AI agents & integrations'])
+        self.assertEqual(score('Need a GoHighLevel expert to set up follow-up automation. $1,000')['skills'],['Workflow automation','CRM & sales'])
+        self.assertIn('location or language restricted',score('Hiring an n8n developer £550 today, US only')['checks'])
+        self.assertIsNone(score('[Bounty Proposal] automation importer $300'))
+        for text in ('Need a Python developer for our website, budget $900','Need someone for data entry into Excel, $300','Hiring an appointment setter for our agency, $500'):
+            self.assertIsNone(score(text),text)  # out of scope for automation agencies
+        self.assertIsNotNone(score('Need someone to automate our data entry from PDFs into Airtable. $400'))
+        tagged='Need help building a promo site. (Budget: $250 - $750 USD, Jobs: Automation, Web Development)'
+        self.assertIsNone(score(tagged))  # the marketplace tag list alone does not count
+        self.assertIsNone(score('Need help with PLC automation for a factory line. $900'))
+        self.assertIsNone(score('AI automation lead-gen partnership: 30% of revenue, need n8n help'))
     def test_rate_and_small(self):
-        self.assertIn('rate may not be total',score('Hiring a Python developer today at £75/hour')['checks'])
-        self.assertEqual(score('Need someone today to build a website £5')['lane'],'watch')
+        self.assertIn('rate may not be total',score('Hiring a Make.com developer today at £75/hour')['checks'])
+        self.assertEqual(score('Need someone today to automate my emails £5')['lane'],'watch')
     def test_age(self):
         self.assertIsNone(score(age=CFG['watch_hours']+1))
         self.assertIsNone(score(age=-24))
@@ -156,7 +164,7 @@ class Workflow(unittest.TestCase):
         self.assertEqual(json.loads((out/'queue.jsonl').read_text())['lane'],'priority')
 
     def test_site(self):
-        rows=[row(f'Hiring: [bounty] fix Python importer issue number {i}. $100 on merge.',link=f'https://github.com/spam/repo/issues/{i}') for i in range(6)]
+        rows=[row(f'Hiring: [bounty] automate our invoice workflow, issue {i}. $100 on merge.',link=f'https://github.com/spam/repo/issues/{i}') for i in range(6)]
         rows.append(row('Need someone to build an n8n workflow &lt;script&gt;alert(1)&lt;/script&gt; Budget £400',link='https://example.org/n8n'))
         radar.ingest(self.db,rows,None,NOW,CFG)
         site=self.root/'site'
@@ -166,8 +174,12 @@ class Workflow(unittest.TestCase):
         items=json.loads((site/'feed.json').read_text())['items']
         self.assertEqual(sum('github.com' in p['url'] for p in items),CFG['site']['per_repo'])
         self.assertNotIn('stage',items[0])
+        lead=next(p for p in items if 'n8n' in p['url'])
+        self.assertEqual((lead['tools'],lead['budget_usd'],lead['marketplace'],lead['badges'][0]),(['n8n'],508,False,'Direct request'))
         import xml.etree.ElementTree as ET
         self.assertEqual(len(ET.parse(site/'feed.xml').getroot().findall('{http://www.w3.org/2005/Atom}entry')),len(items))
+    def test_budget(self):
+        self.assertEqual([publish.budget_usd(a) for a in (['$15 - $25'],['₹600 - ₹1500'],['$2k'],['$60/hr'],[])],[25,18,2000,None,None])
 
 
 class OptionalAPIs(unittest.TestCase):

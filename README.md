@@ -1,16 +1,16 @@
 # Opportunity Radar
 
-A free public website that lists fresh paid requests for AI, automation, data and code work. Python scripts run on GitHub Actions every 15 minutes, read public sources, rank what they find and publish a static page to GitHub Pages. No AI models are called, so there are no AI credits to spend. Visitors need no account. There is no server, database host, cookie or tracker.
+A free public website of client leads for AI and automation agencies: businesses and people asking for chatbots, voice agents, n8n, Make or Zapier workflows, CRM and GoHighLevel setups, AI agents, scrapers and document processing. Python scripts run on GitHub Actions every 15 minutes, read public sources, keep the automation requests and publish a static page to GitHub Pages at https://oppradar.github.io. No AI models are called, so there are no AI credits to spend. Visitors need no account. There is no server, database host, cookie or tracker.
 
 ## Public site
 
 What gets published, in the public folder:
 
-* index.html: the page, with search, categories, time window, sort and filters. Filters are kept in the address so a view can be shared.
+* index.html: the page, with search, use-case categories, time window, sort (newest, best leads, biggest budget) and filters (hide small jobs, budget stated, direct requests only). Filters are kept in the address so a view can be shared.
 * feed.xml: an Atom feed of the newest 60 listings, for RSS readers.
 * feed.json: every listing, for anyone who wants to build on it.
 
-Each listing has a title, a short excerpt, detected categories, amount mentions, signals and cautions, and a link to the original post. Author names are not republished. Listings older than 14 days drop off.
+Each lead has a title, a short excerpt, use-case categories, tools mentioned, budget, signals and cautions, and a link to the original post. Author names are not republished. Listings older than 14 days drop off.
 
 ### Deploy it (one time, free)
 
@@ -36,9 +36,11 @@ Open the file in a browser. The page works offline because the listings are embe
 
 ### Focus and quality filters
 
-A post is kept only when it looks like someone wants to pay for work and it mentions an AI, automation, data or code skill. These are dropped: sellers advertising themselves, salaried or full-time roles, internships, unpaid or equity-only work, closed posts, risky requests (credential, exam or fake-review work), $0 placeholders, and GitHub bounties without a cash amount or paid in tokens. Mastodon hashtag posts must also mention freelance, contract, gig or similar. Each GitHub repository is capped at three listings so a single repository cannot flood the page.
+A post is kept only when someone wants to pay for work and the post matches at least one automation use case. These are the page's categories: Chatbots & voice agents, Workflow automation, CRM & sales, AI agents & integrations, Lead gen & scraping, and Documents & data. Manual services are dropped unless the post asks to automate them: data entry, virtual assistants, appointment setters, cold calling, video editing, design, AI-training panels. So are sellers advertising themselves, salaried or full-time roles, internships, unpaid or equity-only work, closed posts and risky requests.
 
-Sources: Freelancer.com's public skill feeds (AI, chatbots, LLMs, machine learning, n8n, Zapier, automation, Python, scraping, APIs, data and spreadsheets), Make, n8n, Bubble, Streamlit and UiPath job boards, WordPress jobs, GitHub bounty labels, Mastodon #hiring, #fedihire and #freelance, Hacker News "Seeking freelancer" comments, and RemoWork's AI-training feed, shown in its own category. Bluesky's public search now needs a login, so it is turned off in settings.json. Edit settings.json to add or turn off sources. Only add public HTTPS feeds you are allowed to read.
+Each lead shows the tools it mentions (n8n, Make, Zapier, GoHighLevel, HubSpot, OpenAI, Vapi, WhatsApp and others), its stated budget, and whether it is a direct request from a community board or a marketplace post that means bidding and fees. By default the page hides jobs whose stated budget is under about $250 (site.min_budget_usd in settings.json). Posts with no stated budget or an hourly rate stay visible. The conversion to dollars is rough and only drives that filter. Cards show the original figures.
+
+Sources: Freelancer.com's public skill feeds (AI automation, AI agents, chatbots, ChatGPT/OpenAI, LLMs, n8n, Zapier, Make, automation, RPA, Power Automate, Airtable, API integration, CRM, HubSpot, GoHighLevel, Zoho, Twilio, VoIP, lead generation, web scraping and data extraction), the Make, n8n, Bubble and UiPath hire boards, and Mastodon #hiring, #fedihire and #freelance. GitHub bounties, Hacker News, WordPress, Streamlit and the AI-training feed are switched off in settings.json because they are not agency clients. Bluesky's public search now needs a login. Reddit, LinkedIn, X and Facebook groups need logins or paid API access and are not read. Only add public HTTPS feeds you are allowed to read.
 
 ## Local sprint tool
 

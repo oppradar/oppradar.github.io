@@ -3,16 +3,22 @@ import hashlib
 import re
 from sources import clean, canonical, epoch, iso
 
+# What the client wants automated. A post must match at least one to appear.
 SKILLS={
-    'AI & LLM':r'ai agents?|agentic|llms?|gpt\S*|chatgpt|openai|claude|anthropic|gemini|mistral|llama|langchain|langgraph|llamaindex|crewai|rag|retrieval.augmented|prompt engineer\w*|machine learning|ml (?:engineer|model)\w*|deep learning|computer vision|nlp|chat ?bots?|voice (?:agents?|ai)|ai (?:automation|integration|assistant|app|tool|engineer|developer|model|feature|solution)s?|generative ai|gen ?ai|fine.tun\w*|vector (?:database|db|store)s?|embeddings?|hugging ?face|pytorch|tensorflow|stable diffusion|whisper|elevenlabs|mcp server|ai training|ai evaluat\w*|train ai|data labell?ing|annotat\w+',
-    'Automation':r'automat\w+|n8n|make\.com|zapier|workflow\w*|integrat\w+|airtable|webhook\w*|bots?|scrap\w+|rpa|uipath|power automate|apps script|retool|crm|hubspot|gohighlevel|ghl',
-    'Data':r'data (?:clean\w*|entry|analys\w*|extract\w*|collect\w*|processing|pipeline|engineer\w*)|etl|database|csv|pdf|sql|postgres\w*|supabase|datasets?|excel|vba|spreadsheet|power query|google sheets?|dashboard|power bi|reconcil\w*|bigquery|snowflake|analytics',
-    'Web & code':r'web ?site\w*|landing page|shopify|wordpress|webflow|bubble(?:\.io)?|flutterflow|developer|programmer|coding|python|scripts?|javascript|typescript|node(?:\.?js)?|react|next\.?js|vue|rust|golang|java|php|laravel|django|flask|fastapi|web app|apis?|software|plugin\w*|chrome extension|html|bug fix|saas|apps?|mvp|backend|frontend|full.?stack'
+    'Chatbots & voice agents':r'chat ?bots?|ai (?:chat|support|receptionist|phone|calling|sales) ?(?:agent|assistant|bot)?s?|voice (?:agents?|ai|bots?|assistant)|vapi|retell|bland\.ai|whatsapp (?:bot|automation|ai|chatbot)|customer (?:support|service) (?:bot|ai|automation)|conversational ai|chatbase|botpress|voiceflow|manychat|ai assistant',
+    'Workflow automation':r'automat\w+|n8n|make\.com|integromat|zapier|power automate|rpa|uipath|pipedream|activepieces|apps script|webhooks?|api integrations?|integrat\w+ (?:with|between|our|my)|sync\w* (?:data|between)',
+    'CRM & sales':r'crm|hubspot|salesforce|gohighlevel|go ?high ?level|ghl|pipedrive|zoho|close\.io|follow.up (?:emails?|sequences?|automation)|lead (?:nurtur\w*|routing|follow.up)|booking (?:system|automation|bot)|appointment (?:booking|scheduling) (?:system|automation|bot)|email (?:sequences?|automation)|outreach automation|calendly',
+    'AI agents & integrations':r'ai agents?|agentic|llms?|gpt\S*|openai|chatgpt|claude|anthropic|gemini|langchain|langgraph|llamaindex|crewai|rag|retrieval.augmented|knowledge base|vector (?:database|db|store)s?|embeddings?|fine.tun\w*|mcp|custom gpts?|ai (?:integration|automation|workflow|tool|solution|app|feature|system|model|development)s?|generative ai|gen ?ai',
+    'Lead gen & scraping':r'scrap\w+|crawl\w+|lead (?:scrap\w*|discovery|enrichment|generation (?:tool|system|automation|bot))|enrich\w*|apollo\.io|clay\.com|phantombuster|linkedin automation|prospect\w* automation',
+    'Documents & data':r'(?:pdf|invoice|receipt|document|contract|form)s? (?:extract\w*|pars\w*|processing|automation|reader)|ocr|data extraction|report(?:ing)? automation|automated reports?|dashboard automation|spreadsheet automation|google sheets? automation'
 }
+MANUAL=r'\b(?:data entry|retyp\w*|copy[ -]paste|virtual assistant|cold call\w*|telemarket\w*|appointment setters?|sales reps?|setters?|ugc|voice ?over|voice actors?|video edit\w*|logo|graphic design\w*|ai training|conversation partner|annotat\w+|data labell?ing|promo video|video (?:production|creation)|animation)\b'
+HARDWARE=r'\b(?:plc|scada|arduino|microcontroller\w*|cnc|firmware|pcb|embedded|electrical engineering|robotics?|3d print\w*|led|raspberry pi)\b'
+TAGS=re.compile(r',?\s*jobs:[^()]*\)\s*$',re.I)  # marketplace skill tags are not the poster's words
 SELL=r'\b(?:for hire|seeking work|looking for (?:a |new )?(?:work|clients?|job|gigs?|opportunities)|available for (?:hire|work|freelance|projects)|my services|hire me|i (?:build|offer|speciali[sz]e in)|we (?:offer|build) (?:custom|websites)|taking on (?:new|\d+)|open to work|commissions open)\b'
 BUY=r'\b(?:\[?hiring|seeking (?:a |an )?(?:freelancer|developer|contractor|expert)|need(?:ing)? (?:help|a |an |someone|this|to hire)|(?:looking|searching) (?:to (?:hire|pay)|for (?:a |an |someone|help|freelance))|(?:developer|expert|freelancer|editor|automation|help) (?:needed|required|wanted)|can (?:anyone|someone) (?:build|fix|help|recommend|make|create)|who can (?:build|fix|make)|paid (?:gig|task|project|opportunity)|paying (?:someone|for)|looking for recommendations for|(?:happy|willing) to pay|will pay|bounty|task\])'
 EXCLUDE=r'\b(?:no budget|unpaid|for free only|exposure only|commission[ -]only|commission, remote|equity[ -]only|no pay\b|rev(?:enue)?[ -]share only|position filled|role filled|found someone|no longer (?:needed|hiring|looking)|closed to applications|full[ -]?time|per annum|annual salary|permanent position|w-?2 only|benefits package|401k|internship|intern|director role|senior role|new remote role|now hiring!)\b'
-SALARY=r'(?:/\s?(?:yr|year)\b|\bper (?:year|annum)\b|\bsalary\b|\ba year\b|[$£€]\s?\d{2,3}k\s?(?:-|–|to)|\bk\s?/\s?yr)'
+SALARY=r'(?:partnership:? ?\d+ ?%|\d+ ?% (?:commission|revenue|profit)|/\s?(?:yr|year)\b|\bper (?:year|annum)\b|\bsalary\b|\ba year\b|[$£€]\s?\d{2,3}k\s?(?:-|–|to)|\bk\s?/\s?yr)'
 LOCAL=r'\b(?:us only|us residents only|us citizens?|must be (?:based |located )?in (?:the )?(?:us|usa|united states|uk|canada|india|australia|eu)|(?:spanish|french|german|portuguese) required|security clearance)\b'
 RISK=r'\b(?:bug bounty|security bounty|vulnerabilit\w*|penetration testing|exploit development|bypass\w*|phishing|malware|credential\w*|fake reviews?|money mule|account rental|rent (?:your|my) account|seed phrase|deposit required|registration fee|pay to apply|homework|take my exam|bounty proposal|write my (?:essay|dissertation)|onlyfans)\b'
 URGENT=r'\b(?:urgent\w*|asap|today|tonight|tomorrow|immediately|by morning|last.minute|rush job|within (?:one|two|1|2) days?|(?:[1-9]|[1-3]\d|4[0-8])[ -]?(?:h|hrs?|hours?))\b'
@@ -44,6 +50,7 @@ def assess(post,now,cfg):
     title,body=post['title'],post['text']
     content=body if body.startswith(title) else title+' '+body
     t=content.casefold().replace('’',"'")
+    words=TAGS.sub(')',t)
     if any(re.search(pattern,t) for pattern in [EXCLUDE,RISK,SALARY]) or re.search(SELL,t[:250]):
         return None
     if post.get('require') and not re.search(post['require'],t):
@@ -51,7 +58,11 @@ def assess(post,now,cfg):
     gh=post['kind']=='github'
     if not (post['board'] or gh or re.search(BUY,t) or re.search(r'\[(task|hiring)\]',t)):
         return None
-    skills=[k for k,v in SKILLS.items() if re.search(r'\b(?:'+v+r')\b',t)]
+    skills=[k for k,v in SKILLS.items() if re.search(r'\b(?:'+v+r')\b',words)]
+    if re.search(HARDWARE,t):
+        return None  # industrial and hardware automation, not agency work
+    if re.search(MANUAL,words) and not re.search(r'\bautomat',words):
+        return None  # manual services, not automation work
     amounts=list(dict.fromkeys(m.group() for m in MONEY.finditer(content)))[:4]
     paid=bool(amounts or re.search(PAID,t))
     urgent=bool(re.search(URGENT,t))

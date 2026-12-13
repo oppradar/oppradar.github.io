@@ -6,16 +6,16 @@
     {"name": "Make", "kind": "forum", "url": "https://community.make.com/c/hire-a-pro/hire-help/74.json", "minutes": 5, "buyer_board": true},
     {"name": "n8n", "locked_board": true, "kind": "forum", "url": "https://community.n8n.io/c/jobs/13.json", "minutes": 5, "buyer_board": true},
     {"name": "Bubble", "kind": "forum", "url": "https://forum.bubble.io/c/jobs-freelance/13.json", "minutes": 5},
-    {"name": "Streamlit", "kind": "forum", "url": "https://discuss.streamlit.io/c/jobs/24.json", "minutes": 30, "buyer_board": true},
+    {"name": "Streamlit", "kind": "forum", "url": "https://discuss.streamlit.io/c/jobs/24.json", "minutes": 30, "buyer_board": true, "enabled": false},
     {"name": "UiPath", "kind": "forum", "url": "https://forum.uipath.com/c/uipath-jobs/26.json", "minutes": 30, "buyer_board": true},
-    {"name": "Freelancer.com", "kind": "rss", "url": "https://www.freelancer.com/rss/job_{q}.xml", "minutes": 30, "buyer_board": true, "queries": ["artificial-intelligence", "ai-chatbot", "chatgpt", "large-language-models", "prompt-engineering", "machine-learning", "natural-language-processing", "computer-vision", "data-science", "n8n", "zapier", "automation", "python", "web-scraping", "api", "data-processing", "excel", "google-sheets", "software-development", "airtable"]},
-    {"name": "GitHub", "kind": "github", "minutes": 10, "queries": ["label:\"💎 Bounty\"", "label:bounty"]},
+    {"name": "Freelancer.com", "kind": "rss", "url": "https://www.freelancer.com/rss/job_{q}.xml", "minutes": 30, "buyer_board": true, "queries": ["ai-automation", "ai-development", "ai-agents", "ai-chatbot", "chatbot", "artificial-intelligence", "chatgpt", "openai", "large-language-models", "langchain", "n8n", "zapier", "make-com", "automation", "process-automation", "robotic-process-automation", "power-automate", "google-apps-scripts", "airtable", "api-integration", "crm", "hubspot", "go-high-level", "zoho-crm", "twilio", "voip", "lead-generation", "web-scraping", "data-extraction"]},
+    {"name": "GitHub", "kind": "github", "minutes": 10, "queries": ["label:\"💎 Bounty\"", "label:bounty"], "enabled": false},
     {"name": "Mastodon", "kind": "mastodon", "instance": "mastodon.social", "minutes": 15, "queries": ["hiring", "fedihire", "freelance"], "require": "freelanc\\w*|\\bcontract(?:or)?s?\\b|\\bgigs?\\b|one[ -]off|short[ -]term|paid task|fixed[ -]price|per project|\\bbounty\\b"},
     {"name": "Bluesky", "kind": "bluesky", "minutes": 5, "queries": ["\"happy to pay\"", "\"looking to hire\"", "\"need someone to\"", "\"paid gig\"", "\"will pay someone\"", "\"looking for a freelancer\""], "enabled": false},
-    {"name": "Hacker News", "kind": "hn", "minutes": 30, "queries": ["\"seeking freelancer\""], "tags": "comment"},
-    {"name": "WordPress", "kind": "rss", "minutes": 15, "url": "https://jobs.wordpress.net/job_category/development/feed/", "buyer_board": true},
+    {"name": "Hacker News", "kind": "hn", "minutes": 30, "queries": ["\"seeking freelancer\""], "tags": "comment", "enabled": false},
+    {"name": "WordPress", "kind": "rss", "minutes": 15, "url": "https://jobs.wordpress.net/job_category/development/feed/", "buyer_board": true, "enabled": false},
     {"name": "Paid research", "kind": "rss", "minutes": 30, "url": "https://remowork.life/feeds/jobs/paid-research-participant?country=united-kingdom", "buyer_board": true, "secondary": true, "enabled": false},
-    {"name": "AI training", "kind": "rss", "minutes": 30, "url": "https://remowork.life/feeds/jobs/ai-and-data-training?country=united-kingdom", "buyer_board": true, "secondary": true, "category": "AI training"}
+    {"name": "AI training", "kind": "rss", "minutes": 30, "url": "https://remowork.life/feeds/jobs/ai-and-data-training?country=united-kingdom", "buyer_board": true, "secondary": true, "category": "AI training", "enabled": false}
   ],
   "connector_searches": {
     "X": [
@@ -44,8 +44,9 @@
   },
   "site": {
     "title": "Opportunity Radar",
-    "tagline": "Fresh paid requests for AI, automation and technical freelance work",
-    "max_items": 500,
-    "per_repo": 3
+    "tagline": "Businesses asking for AI and automation help. Fresh client leads for automation agencies, updated every 15 minutes.",
+    "max_items": 600,
+    "per_repo": 3,
+    "min_budget_usd": 250
   }
 }
