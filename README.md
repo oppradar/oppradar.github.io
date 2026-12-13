@@ -1,6 +1,6 @@
 # Opportunity Radar
 
-A free public website of client leads for AI and automation agencies: businesses and people asking for chatbots, voice agents, n8n, Make or Zapier workflows, CRM and GoHighLevel setups, AI agents, scrapers and document processing. Python scripts run on GitHub Actions every 15 minutes, read public sources, keep the automation requests and publish a static page to GitHub Pages at https://oppradar.github.io. No AI models are called, so there are no AI credits to spend. Visitors need no account. There is no server, database host, cookie or tracker.
+A free public website of client leads for AI and automation agencies in English-speaking markets: small businesses and people in the US, UK, Canada, Australia, New Zealand and Ireland asking for a website, an AI receptionist or chatbot, a CRM or GoHighLevel setup, or a workflow automated. Python scripts run on GitHub Actions every 15 minutes, read public sources, keep the requests and publish a static page at https://oppradar.github.io. No AI models are called, so there are no AI credits to spend. Visitors need no account. There is no server, database host, cookie or tracker.
 
 ## Public site
 
@@ -40,7 +40,32 @@ A post is kept only when someone wants to pay for work and the post matches at l
 
 Each lead shows the tools it mentions (n8n, Make, Zapier, GoHighLevel, HubSpot, OpenAI, Vapi, WhatsApp and others), its stated budget, and whether it is a direct request from a community board or a marketplace post that means bidding and fees. By default the page hides jobs whose stated budget is under about $250 (site.min_budget_usd in settings.json). Posts with no stated budget or an hourly rate stay visible. The conversion to dollars is rough and only drives that filter. Cards show the original figures.
 
-Sources: Freelancer.com's public skill feeds (AI automation, AI agents, chatbots, ChatGPT/OpenAI, LLMs, n8n, Zapier, Make, automation, RPA, Power Automate, Airtable, API integration, CRM, HubSpot, GoHighLevel, Zoho, Twilio, VoIP, lead generation, web scraping and data extraction), the Make, n8n, Bubble and UiPath hire boards, and Mastodon #hiring, #fedihire and #freelance. GitHub bounties, Hacker News, WordPress, Streamlit and the AI-training feed are switched off in settings.json because they are not agency clients. Bluesky's public search now needs a login. Reddit, LinkedIn, X and Facebook groups need logins or paid API access and are not read. Only add public HTTPS feeds you are allowed to read.
+Markets: posts must be in English. Freelancer.com projects are kept only when the client's own country is one of the six above. Other posts are dropped when they name another country or quote rupee, peso or similar budgets. A country label appears when a post names one. Small businesses (trades, salons, clinics, restaurants, agents and so on) get a "Small business" label. "Can anyone recommend…" and "we need a new website" posts count as leads even without a budget. On social sources, marketing posts by sellers are dropped.
+
+Sources:
+
+* Freelancer.com's official public API, searched for websites, WordPress, Shopify, landing pages, chatbots, AI receptionists, voice and AI agents, automation, n8n, Zapier, Make, GoHighLevel, CRM, HubSpot, API integration, scraping, OpenAI, Google Sheets automation and booking systems.
+* Bluesky search for buyer phrases such as "need a new website" and "looking for a web designer". No login needed.
+* The Make, n8n, Bubble and UiPath hire boards, and Mastodon #hiring, #fedihire and #freelance.
+* Reddit, built in but off until Reddit approves API access. See "Reddit" below.
+
+Not covered: X needs its paid API ($0.005 per post read, with a spending cap); it can be added later. LinkedIn and Facebook groups offer no permitted automated access. GitHub bounties, Hacker News, WordPress jobs, Streamlit and the AI-training feed are switched off in settings.json.
+
+### Reddit
+
+The scheduled job searches small-business subreddits (r/smallbusiness, r/sweatystartup, r/UKsmallbusiness, r/AusSmallBusiness, r/Contractor, r/HVAC, r/Plumbing, r/realtors, r/Dentistry and others) and reads r/forhire, r/hiring, r/n8n, r/zapier and r/gohighlevel through Reddit's official API. It stays off until three settings exist:
+
+1. At reddit.com/prefs/apps create a "script" app (redirect URI http://localhost:8080) and request API access if Reddit asks. Describe the use: non-commercial, read-only, public posts, title plus short excerpt plus link, kept 14 days.
+2. Save the keys as repository secrets. Each command asks for the value:
+
+       gh secret set RADAR_REDDIT_CLIENT_ID -R oppradar/oppradar.github.io
+       gh secret set RADAR_REDDIT_CLIENT_SECRET -R oppradar/oppradar.github.io
+
+3. Set the identifier Reddit requires, with your Reddit username:
+
+       gh variable set RADAR_REDDIT_USER_AGENT -R oppradar/oppradar.github.io --body "web:oppradar:1.0 (by /u/YOUR_USERNAME)"
+
+The next run picks Reddit up automatically.
 
 ## Local sprint tool
 

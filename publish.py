@@ -30,7 +30,7 @@ def budget_usd(amounts):
             value=float(num.replace(',',''))*(1000 if k else 1)*TO_USD[cur.group().lower()]
             best=value if best is None else max(best,value)
     return None if best is None else round(best)
-BADGES={'amount mentioned':'Budget stated','fast payment language':'Fast pay','urgent language':'Urgent',
+BADGES={'asking for recommendations':'Asking for recommendations','small business':'Small business','amount mentioned':'Budget stated','fast payment language':'Fast pay','urgent language':'Urgent',
         'bounded scope':'One-off','few replies':'Few replies'}
 CAUTIONS={'check bounty funding and acceptance':'Bounty: paid only if accepted','slow payment terms':'Slow payment terms',
           'platform payout rules':'Marketplace: bidding and fees','rate may not be total':'Rate, not a total',
@@ -83,7 +83,7 @@ def public(items,cfg):
         badges=[BADGES[s] for s in p['signals'] if s in BADGES]
         if not market:
             badges.insert(0,'Direct request')
-        out.append(dict(id=p['id'],marketplace=market,budget_usd=budget_usd(p['amount_mentions']),
+        out.append(dict(id=p['id'],marketplace=market,countries=p.get('countries',[]),budget_usd=budget_usd(p['amount_mentions']),
                         tools=[k for k,v in TOOLS.items() if re.search(v,text)],title=p['title'],url=p['url'],source=p['source'].split(' / ')[0],
                         published=p['published'],score=p['score'],categories=[p['category']] if p.get('category') else p['skills'],
                         amounts=p['amount_mentions'],timing=p['timing'],replies=p['replies'],

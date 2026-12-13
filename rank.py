@@ -10,17 +10,45 @@ SKILLS={
     'CRM & sales':r'crm|hubspot|salesforce|gohighlevel|go ?high ?level|ghl|pipedrive|zoho|close\.io|follow.up (?:emails?|sequences?|automation)|lead (?:nurtur\w*|routing|follow.up)|booking (?:system|automation|bot)|appointment (?:booking|scheduling) (?:system|automation|bot)|email (?:sequences?|automation)|outreach automation|calendly',
     'AI agents & integrations':r'ai agents?|agentic|llms?|gpt\S*|openai|chatgpt|claude|anthropic|gemini|langchain|langgraph|llamaindex|crewai|rag|retrieval.augmented|knowledge base|vector (?:database|db|store)s?|embeddings?|fine.tun\w*|mcp|custom gpts?|ai (?:integration|automation|workflow|tool|solution|app|feature|system|model|development)s?|generative ai|gen ?ai',
     'Lead gen & scraping':r'scrap\w+|crawl\w+|lead (?:scrap\w*|discovery|enrichment|generation (?:tool|system|automation|bot))|enrich\w*|apollo\.io|clay\.com|phantombuster|linkedin automation|prospect\w* automation',
+    'Websites':r'web ?sites?|landing pages?|web ?designers?|web design|wordpress|shopify|squarespace|wix|webflow|online booking|booking page|online store|ecommerce site',
     'Documents & data':r'(?:pdf|invoice|receipt|document|contract|form)s? (?:extract\w*|pars\w*|processing|automation|reader)|ocr|data extraction|report(?:ing)? automation|automated reports?|dashboard automation|spreadsheet automation|google sheets? automation'
 }
 MANUAL=r'\b(?:data entry|retyp\w*|copy[ -]paste|virtual assistant|cold call\w*|telemarket\w*|appointment setters?|sales reps?|setters?|ugc|voice ?over|voice actors?|video edit\w*|logo|graphic design\w*|ai training|conversation partner|annotat\w+|data labell?ing|promo video|video (?:production|creation)|animation)\b'
-HARDWARE=r'\b(?:plc|scada|arduino|microcontroller\w*|cnc|firmware|pcb|embedded|electrical engineering|robotics?|3d print\w*|led|raspberry pi)\b'
+HARDWARE=r'\b(?:plc|scada|arduino|microcontroller\w*|cnc|firmware|pcb|embedded|electrical engineering|robotics?|3d print\w*|led (?:lights?|strips?|display|matrix|crown)|raspberry pi)\b'
+# Small businesses asking for recommendations are leads too, even without a budget.
+ASK=r"\b(?:(?:can|could) (?:anyone|someone|you) recommend|any (?:recommendations?|suggestions?) for|does anyone know (?:a|an|of|any)|who do (?:you|y.all) (?:use|recommend) for|recommend (?:a|an|me|someone|any) (?:good |decent |reliable |local )?(?:web|website|developer|designer|agency|ai|automation|crm|receptionist|answering|chatbot|freelancer)|(?<!do )(?<!should )(?:i|we|i'm|we're|i am|we are|i've been|we've been) (?:really |urgently |currently )?(?:need|want|looking for|am looking for|are looking for|been looking for) (?:a|an|someone to build (?:a|an|my|our)|someone to (?:make|design|set up|setup|build)) (?:new |simple |basic |professional )?(?:website|web designer|web developer|ai receptionist|virtual receptionist|answering service|chatbot|booking system|crm)|how (?:do|can|should) (?:i|we) automate|is there (?:a|an) (?:tool|app|way|service) to automate)\b"
+PROMO=r"(?:[\"“](?:we|i) (?:need|want)|\b(?:we help|i help (?:small )?business\w*|book a (?:free )?(?:call|consultation|demo)|free (?:audit|consultation|quote|trial|guide)|dm (?:me|us)|link in (?:bio|comments)|we (?:build|design|create|speciali[sz]e in|offer)|our (?:agency|services)|here's why|here is why|why (?:every|your) business)\b)"
+LOCALBIZ=r'\b(?:plumb\w*|electrician\w*|hvac|roof\w*|landscap\w*|lawn care|cleaning (?:business|company|service)|cleaners|salon|barber\w*|dentist\w*|dental|clinic|chiropract\w*|physio\w*|restaurant|caf[eé]|bakery|gym|fitness studio|personal trainer|realtors?|real estate agen\w*|law firm|attorney|solicitors?|accountants?|bookkeep\w*|contractors?|(?<!website )(?<!site )(?<!web )builders?|painters?|handyman|locksmith|mechanic|auto repair|body shop|pest control|daycare|nursery|vets?|veterinar\w*|florist|photographer|tutor\w*|med ?spa|spa|car wash|moving company|removals|pool (?:service|cleaning)|tattoo|yoga studio|church|non-?profit|charity|small business|my (?:business|shop|store|company|practice)|our (?:business|shop|store|company|practice)|family business|local business|trades?(?:man|person|people)?)\b'
+# English-speaking markets only: US, UK, Canada, Australia, New Zealand, Ireland.
+COUNTRIES={'UK':r'uk|u\.k\.|united kingdom|britain|england|scotland|wales|northern ireland|london|manchester|birmingham|leeds|glasgow|bristol|liverpool|edinburgh',
+           'US':r'usa|u\.s\.a?\.|us-based|united states|america|american|new york|nyc|california|texas|florida|chicago|los angeles|seattle|boston|atlanta|denver|phoenix|miami|dallas|houston',
+           'Canada':r'canada|canadian|toronto|vancouver|montreal|calgary|ottawa|ontario',
+           'Australia':r'australia|aussie|sydney|melbourne|brisbane|perth|adelaide',
+           'New Zealand':r'new zealand|auckland|wellington|christchurch|nz',
+           'Ireland':r'ireland|irish|dublin|cork'}
+FOREIGN=r'\b(?:india|indian|pakistan|bangladesh|nigeria|kenya|ghana|philippines|indonesia|malaysia|vietnam|uae|dubai|abu dhabi|saudi|qatar|egypt|turkey|brazil|mexico|argentina|colombia|spain|italy|germany|france|portugal|russia|ukraine|poland|china|japan|korea|singapore|south africa|sri lanka|nepal|morocco)\b'
+NONTARGET_MONEY=r'₹|\binr\b|\bpkr\b|\brs\.? ?\d|₦|\bngn\b|₱|\bphp ?\d|৳|\bbdt\b|r\$|\bbrl\b|\bidr\b|\baed\b|\bsar\b|\bmyr\b|\begp\b|\bkes\b'
+ENGLISH=re.compile(r"\b(?:the|and|to|for|a|an|of|my|our|need|with|is|in|we|i|you|looking|that|this|have|will|can|it|on|be|at|by|from|or|are|me|us|get|help|build|set|up|any|who|do|please|want|would|like|hiring|someone|website|business)\b")
+
+def english(text):
+    words=re.findall(r'[^\W\d_]+',text)
+    if not words:
+        return False
+    latin=sum(ch.isascii() for ch in ''.join(words))/len(''.join(words))
+    return latin>0.9 and (len(words)<8 or len(ENGLISH.findall(text))>=len(words)*0.12)
+
+def countries(text):
+    return [k for k,v in COUNTRIES.items() if re.search(r'\b(?:'+v+r')\b',text)]
+
+# Marketing, recruiting and investigation jobs mention websites but are not build or automation work.
+OFFTOPIC=r'\b(?:seo|ad campaigns?|ads|google ads|facebook ads|meta ads|ppc|social media|content (?:writ\w*|creation)|copy ?writ\w*|copy refresh|blog|backlinks?|rankings?|klaviyo|email marketing|recruit\w*|forensic\w*|investigat\w*|grow our|community growth|enquiries)\b'
 TAGS=re.compile(r',?\s*jobs:[^()]*\)\s*$',re.I)  # marketplace skill tags are not the poster's words
 SELL=r'\b(?:for hire|seeking work|looking for (?:a |new )?(?:work|clients?|job|gigs?|opportunities)|available for (?:hire|work|freelance|projects)|my services|hire me|i (?:build|offer|speciali[sz]e in)|we (?:offer|build) (?:custom|websites)|taking on (?:new|\d+)|open to work|commissions open)\b'
 BUY=r'\b(?:\[?hiring|seeking (?:a |an )?(?:freelancer|developer|contractor|expert)|need(?:ing)? (?:help|a |an |someone|this|to hire)|(?:looking|searching) (?:to (?:hire|pay)|for (?:a |an |someone|help|freelance))|(?:developer|expert|freelancer|editor|automation|help) (?:needed|required|wanted)|can (?:anyone|someone) (?:build|fix|help|recommend|make|create)|who can (?:build|fix|make)|paid (?:gig|task|project|opportunity)|paying (?:someone|for)|looking for recommendations for|(?:happy|willing) to pay|will pay|bounty|task\])'
 EXCLUDE=r'\b(?:no budget|unpaid|for free only|exposure only|commission[ -]only|commission, remote|equity[ -]only|no pay\b|rev(?:enue)?[ -]share only|position filled|role filled|found someone|no longer (?:needed|hiring|looking)|closed to applications|full[ -]?time|per annum|annual salary|permanent position|w-?2 only|benefits package|401k|internship|intern|director role|senior role|new remote role|now hiring!)\b'
 SALARY=r'(?:partnership:? ?\d+ ?%|\d+ ?% (?:commission|revenue|profit)|/\s?(?:yr|year)\b|\bper (?:year|annum)\b|\bsalary\b|\ba year\b|[$£€]\s?\d{2,3}k\s?(?:-|–|to)|\bk\s?/\s?yr)'
 LOCAL=r'\b(?:us only|us residents only|us citizens?|must be (?:based |located )?in (?:the )?(?:us|usa|united states|uk|canada|india|australia|eu)|(?:spanish|french|german|portuguese) required|security clearance)\b'
-RISK=r'\b(?:bug bounty|security bounty|vulnerabilit\w*|penetration testing|exploit development|bypass\w*|phishing|malware|credential\w*|fake reviews?|money mule|account rental|rent (?:your|my) account|seed phrase|deposit required|registration fee|pay to apply|homework|take my exam|bounty proposal|write my (?:essay|dissertation)|onlyfans)\b'
+RISK=r'\b(?:bug bounty|security bounty|vulnerabilit\w*|penetration testing|exploit development|bypass\w*|phishing|malware|credential\w*|fake reviews?|money mule|account rental|rent (?:your|my) account|seed phrase|deposit required|registration fee|pay to apply|homework|take my exam|bounty proposal|write my (?:essay|dissertation)|onlyfans|nude|explicit photos?|remove .{0,40}from google|revenge)\b'
 URGENT=r'\b(?:urgent\w*|asap|today|tonight|tomorrow|immediately|by morning|last.minute|rush job|within (?:one|two|1|2) days?|(?:[1-9]|[1-3]\d|4[0-8])[ -]?(?:h|hrs?|hours?))\b'
 FAST=r'\b(?:pay(?:ment|ing)? (?:on (?:delivery|completion)|today|immediately|same day|up[ -]?front|within (?:24|48) hours)|same.day payment|instant payment|deposit (?:paid )?upfront|upfront (?:pay\w*|deposit))\b'
 SLOW=r'\b(?:net[ -]?(?:7|14|15|30|45|60|90)|(?:pay\w*|invoice) (?:in |after )?(?:[3-9]|\d\d+) days|monthly pay|paid monthly|after merge|paid weekly|weekly payout|upon merge)\b'
@@ -55,10 +83,21 @@ def assess(post,now,cfg):
         return None
     if post.get('require') and not re.search(post['require'],t):
         return None
+    if not english(words) or re.search(NONTARGET_MONEY,t):
+        return None  # English-speaking markets only
+    where=countries(words)
+    if not where and re.search(FOREIGN,words):
+        return None
+    asking=bool(re.search(ASK,words))
+    if post['kind'] in ('bluesky','mastodon','reddit') and (re.search(PROMO,words) or len(re.findall(r'#\w',words))>=3):
+        return None  # marketing posts by sellers
     gh=post['kind']=='github'
-    if not (post['board'] or gh or re.search(BUY,t) or re.search(r'\[(task|hiring)\]',t)):
+    if not (post['board'] or gh or asking or re.search(BUY,t) or re.search(r'\[(task|hiring)\]',t)):
         return None
     skills=[k for k,v in SKILLS.items() if re.search(r'\b(?:'+v+r')\b',words)]
+    head=title.casefold()
+    if re.search(OFFTOPIC,head) and not re.search(r'\b(?:build|develop\w*|redesign|automat\w*|chatbot|crm|integrat\w*|app|platform|portal)\b',head):
+        return None  # marketing or other non-build work
     if re.search(HARDWARE,t):
         return None  # industrial and hardware automation, not agency work
     if re.search(MANUAL,words) and not re.search(r'\bautomat',words):
@@ -68,7 +107,7 @@ def assess(post,now,cfg):
     urgent=bool(re.search(URGENT,t))
     if not (skills or gh):
         return None
-    if not (post['board'] or gh or paid or urgent or re.search(r'\b(?:hir(?:e|ing)|freelancer|contractor)\b',t)):
+    if not (post['board'] or gh or paid or urgent or asking or re.search(r'\b(?:hir(?:e|ing)|freelancer|contractor)\b',t)):
         return None
     flags=[]
     score=15
@@ -77,6 +116,10 @@ def assess(post,now,cfg):
         nonlocal score
         score+=n
         why.append(reason)
+    local=bool(re.search(LOCALBIZ,words))
+    if asking: add(8,'asking for recommendations')
+    if local: add(6,'small business')
+    if where: add(4,'English-speaking market named')
     if age<=6: add(19,'under 6h')
     elif age<=24: add(14,'under 24h')
     elif age<=cfg['fresh_hours']: add(8,'recent')
@@ -124,7 +167,7 @@ def assess(post,now,cfg):
         return None
     match=MONEY.search(content) or re.search(PAID,content,re.I)
     excerpt=content[max(0,match.start()-80):match.end()+110] if match else content[:190]
-    return dict(id=post['id'],source=post['source'],url=post['url'],title=title,
+    return dict(id=post['id'],source=post['source'],url=post['url'],title=title,countries=where,local=local,
                 published=post['published'],age_hours=round(max(age,0),1),replies=post['replies'],
                 lane=lane,score=min(100,score),skills=skills,category=post.get('category'),amount_mentions=amounts,
                 timing=timing,signals=why,checks=flags,evidence=excerpt,text=body[:1800])

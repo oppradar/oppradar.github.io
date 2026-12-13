@@ -39,6 +39,10 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
           SITE_URL: ${{ vars.SITE_URL }}
+          # Reddit stays off until these are set (see README, "Reddit").
+          RADAR_REDDIT_CLIENT_ID: ${{ secrets.RADAR_REDDIT_CLIENT_ID }}
+          RADAR_REDDIT_CLIENT_SECRET: ${{ secrets.RADAR_REDDIT_CLIENT_SECRET }}
+          RADAR_REDDIT_USER_AGENT: ${{ vars.RADAR_REDDIT_USER_AGENT }}
         run: python3 -u radar.py site --data data --out public
 
       - uses: actions/upload-pages-artifact@v3

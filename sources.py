@@ -11,6 +11,8 @@ import urllib.request as http
 import xml.etree.ElementTree as ET
 
 UTC = dt.timezone.utc
+REDDIT_ENV = ('RADAR_REDDIT_CLIENT_ID','RADAR_REDDIT_CLIENT_SECRET','RADAR_REDDIT_USER_AGENT')
+_reddit = {}
 
 def iso(ts):
     return dt.datetime.fromtimestamp(ts, UTC).isoformat(timespec='seconds').replace('+00:00','Z')
@@ -43,6 +45,8 @@ def jobs(cfg,now):
     for s in cfg['sources']:
         if not s.get('enabled',True):
             continue
+        if s['kind']=='reddit' and not all(os.getenv(k) for k in REDDIT_ENV):
+            continue  # off until approved Reddit API keys are configured
         for phrase in s.get('queries',['']):
             kind = s['kind']
             if kind == 'github':
@@ -54,11 +58,18 @@ def jobs(cfg,now):
                 if s.get('tags'):
                     params['tags'] = s['tags']
                 endpoint = 'https://hn.algolia.com/api/v1/search_by_date?' + url.urlencode(params)
+            elif kind == 'freelancer':
+                endpoint = 'https://www.freelancer.com/api/projects/0.1/projects/active/?' + url.urlencode(dict(
+                    query=phrase,limit=50,full_description='true',owner_info='true'))
+            elif kind == 'reddit':
+                base = 'https://oauth.reddit.com/r/'+url.quote(s['subreddits'],safe='+')
+                endpoint = (base+'/search?'+url.urlencode(dict(q=phrase,restrict_sr=1,sort='new',t='week',limit=100,raw_json=1))
+                            if phrase else base+'/new?limit=100&raw_json=1')
             elif kind == 'mastodon':
                 endpoint = ('https://'+s.get('instance','mastodon.social')+'/api/v1/timelines/tag/'
                             + url.quote(phrase.lstrip('#'),safe='')+'?limit=40')
             elif kind == 'bluesky':
-                endpoint = 'https://public.api.bsky.app/xrpc/app.bsky.feed.searchPosts?' + url.urlencode(dict(
+                endpoint = 'https://api.bsky.app/xrpc/app.bsky.feed.searchPosts?' + url.urlencode(dict(
                     q=phrase,sort='latest',lang='en',since=since,limit=75))
             else:
                 endpoint = s['url'].replace('{q}',url.quote(phrase,safe=''))
@@ -75,8 +86,24 @@ class HTTPSOnly(http.HTTPRedirectHandler):
             new.remove_header('Authorization')
         return new
 
+def reddit_token():
+    '''Application-only OAuth token for Reddit's official API, cached until shortly before expiry.'''
+    if _reddit.get('expires',0)>time.time():
+        return _reddit['token']
+    import base64
+    pair=os.environ['RADAR_REDDIT_CLIENT_ID']+':'+os.environ['RADAR_REDDIT_CLIENT_SECRET']
+    req=http.Request('https://www.reddit.com/api/v1/access_token',data=b'grant_type=client_credentials',
+        headers={'User-Agent':os.environ['RADAR_REDDIT_USER_AGENT'],
+                 'Authorization':'Basic '+base64.b64encode(pair.encode()).decode()})
+    with http.build_opener(HTTPSOnly()).open(req,timeout=12) as r:
+        data=json.loads(r.read(100_000))
+    _reddit.update(token=data['access_token'],expires=time.time()+int(data.get('expires_in',3600))-120)
+    return _reddit['token']
+
 def fetch(endpoint,etag=''):
     headers={'User-Agent':'OpportunityRadar/1.0 (personal feed reader)', 'Accept':'*/*'}
+    if url.urlsplit(endpoint).netloc=='oauth.reddit.com':
+        headers.update({'User-Agent':os.environ['RADAR_REDDIT_USER_AGENT'],'Authorization':'Bearer '+reddit_token()})
     if etag:
         headers['If-None-Match']=etag
     # The token Actions provides raises GitHub's search limit. It is only ever sent to GitHub's API.
@@ -143,6 +170,31 @@ def parse(s,data):
             yield dict(title=clean(body)[:110],text=body,published=t['record']['createdAt'],
                        url='https://bsky.app/profile/'+t['author']['did']+'/post/'+t['uri'].split('/')[-1],
                        replies=t.get('replyCount'))
+    elif kind=='freelancer':
+        allowed=set(s.get('countries',[]))
+        for t in obj['result']['projects']:
+            if t.get('status')!='active' or t.get('nonpublic') or t.get('deleted'):
+                continue
+            owner=t.get('owner_info') or {}
+            country=(owner.get('country') or {}).get('name') or ''
+            if allowed and country not in allowed:
+                continue
+            cur=(t.get('currency') or {}).get('sign') or '$'
+            code=(t.get('currency') or {}).get('code') or ''
+            b=t.get('budget') or {}
+            hourly='/hr' if t.get('type')=='hourly' else ''
+            budget=f"Budget: {cur}{b.get('minimum') or 0:g}"+(f" - {cur}{b['maximum']:g}" if b.get('maximum') else '')+f"{hourly} {code}" if b.get('minimum') or b.get('maximum') else ''
+            where=', '.join(x for x in (owner.get('city'),country) if x)
+            yield dict(title=t['title'],text=' '.join(x for x in (t.get('description') or t.get('preview_description') or '',budget+'.' if budget else '','Client location: '+where+'.' if where else '') if x),
+                       published=t['time_submitted'],url='https://www.freelancer.com/projects/'+t['seo_url'],
+                       replies=(t.get('bid_stats') or {}).get('bid_count'))
+    elif kind=='reddit':
+        for child in obj['data']['children']:
+            t=child['data']
+            if t.get('stickied') or t.get('over_18') or t.get('removed_by_category') or t.get('locked') or not t['permalink'].startswith('/r/'):
+                continue
+            yield dict(title=t['title'],text=t.get('selftext',''),published=iso(t['created_utc']),
+                       url='https://www.reddit.com'+t['permalink'],replies=t.get('num_comments'))
     elif kind=='mastodon':
         for t in obj:
             if t.get('reblog') or t.get('visibility')!='public' or not str(t.get('url','')).startswith('https://'):

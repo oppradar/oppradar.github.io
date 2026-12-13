@@ -39,13 +39,23 @@ class Ranking(unittest.TestCase):
         self.assertEqual(score('Need a GoHighLevel expert to set up follow-up automation. $1,000')['skills'],['Workflow automation','CRM & sales'])
         self.assertIn('location or language restricted',score('Hiring an n8n developer £550 today, US only')['checks'])
         self.assertIsNone(score('[Bounty Proposal] automation importer $300'))
-        for text in ('Need a Python developer for our website, budget $900','Need someone for data entry into Excel, $300','Hiring an appointment setter for our agency, $500'):
+        for text in ('Need someone for data entry into Excel, $300','Hiring an appointment setter for our agency, $500'):
             self.assertIsNone(score(text),text)  # out of scope for automation agencies
         self.assertIsNotNone(score('Need someone to automate our data entry from PDFs into Airtable. $400'))
         tagged='Need help building a promo site. (Budget: $250 - $750 USD, Jobs: Automation, Web Development)'
         self.assertIsNone(score(tagged))  # the marketplace tag list alone does not count
         self.assertIsNone(score('Need help with PLC automation for a factory line. $900'))
         self.assertIsNone(score('AI automation lead-gen partnership: 30% of revenue, need n8n help'))
+    def test_small_business_markets(self):
+        p=score('Can anyone recommend a good web designer? I run a small plumbing business in Leeds and need a simple website.')
+        self.assertEqual((p['skills'],p['countries'],p['local']),(['Websites'],['UK'],True))
+        self.assertIn('asking for recommendations',p['signals'])
+        self.assertFalse(score('Can anyone recommend a website builder for my shop?')['local'] is None)
+        self.assertIsNotNone(score('Does anyone know an AI receptionist that books appointments? Our dental practice misses calls.'))
+        for text in ('Need an n8n automation for my shop in Dubai, $500',
+                     'Need a website for my business, budget ₹20000',
+                     'Necesito automatizar mi negocio con n8n y un chatbot para clientes, presupuesto $500'):
+            self.assertIsNone(score(text),text)
     def test_rate_and_small(self):
         self.assertIn('rate may not be total',score('Hiring a Make.com developer today at £75/hour')['checks'])
         self.assertEqual(score('Need someone today to automate my emails £5')['lane'],'watch')
@@ -103,6 +113,40 @@ class Readers(unittest.TestCase):
     def test_feed_template(self):
         jobs=list(sources.jobs(dict(CFG,sources=[dict(kind='rss',name='F',url='https://example.org/job_{q}.xml',queries=['machine-learning'])]),NOW))
         self.assertEqual((jobs[0][0],jobs[0][2]),('F / machine-learning','https://example.org/job_machine-learning.xml'))
+    def test_reddit(self):
+        cfg=dict(CFG,sources=[dict(kind='reddit',name='R',subreddits='smallbusiness+HVAC',queries=['website recommend',''])])
+        with patch.dict('os.environ',{k:'' for k in sources.REDDIT_ENV}):
+            self.assertEqual(list(sources.jobs(cfg,NOW)),[])
+        with patch.dict('os.environ',{k:'x' for k in sources.REDDIT_ENV}):
+            urls=[j[2] for j in sources.jobs(cfg,NOW)]
+        self.assertTrue(urls[0].startswith('https://oauth.reddit.com/r/smallbusiness+HVAC/search?q=website+recommend&restrict_sr=1&sort=new'))
+        self.assertEqual(urls[1],'https://oauth.reddit.com/r/smallbusiness+HVAC/new?limit=100&raw_json=1')
+        post=dict(permalink='/r/HVAC/comments/a/b/',title='Can anyone recommend a web designer?',selftext='',created_utc=NOW,num_comments=2)
+        data=json.dumps(dict(data=dict(children=[dict(data=post),dict(data=dict(post,stickied=True))])))
+        rows=list(sources.parse(dict(kind='reddit'),data))
+        self.assertEqual((len(rows),rows[0]['url']),(1,'https://www.reddit.com/r/HVAC/comments/a/b/'))
+    def test_freelancer_api(self):
+        proj=dict(status='active',title='Website for my plumbing business',description='Need a simple website.',time_submitted=NOW,
+                  seo_url='websites/plumbing-site',currency=dict(sign='$',code='USD'),budget=dict(minimum=250,maximum=750),
+                  bid_stats=dict(bid_count=4),owner_info=dict(city='Austin',country=dict(name='United States')))
+        other=dict(proj,seo_url='x/y',owner_info=dict(city='Pune',country=dict(name='India')))
+        src=dict(kind='freelancer',name='F',countries=['United States'])
+        rows=list(sources.parse(src,json.dumps(dict(result=dict(projects=[proj,other])))))
+        self.assertEqual(len(rows),1)
+        self.assertEqual(rows[0]['url'],'https://www.freelancer.com/projects/websites/plumbing-site')
+        self.assertIn('Budget: $250 - $750 USD. Client location: Austin, United States.',rows[0]['text'])
+        p=rank.assess(rank.normal(rows[0],dict(src,buyer_board=True)),NOW,CFG)
+        self.assertEqual((p['countries'],p['local'],p['amount_mentions'][0]),(['US'],True,'$250 - $750'))
+    def test_social_sellers(self):
+        src=dict(kind='bluesky',name='B')
+        def social(text): return rank.assess(rank.normal(dict(row(text),source='B'),src),NOW,CFG)
+        self.assertIsNone(social('Why every business needs a website. Do I need a new website before SEO? Book a free call.'))
+        self.assertIsNone(social('Need a website? We build fast sites for trades. #webdesign #smallbusiness #seo'))
+        self.assertIsNotNone(social('We need a new website for our dental practice in Dublin, can anyone recommend a web designer?'))
+        self.assertIsNone(social('"We need a new website" is usually a symptom. Score every template first.'))
+        for text in ('Launch Houston Flat Tire Ads for my website, $250','SEO Blog Content for New Customers, website, $750'):
+            self.assertIsNone(score(text),text)
+        self.assertIsNotNone(score('Need someone to build a website and set up SEO for my roofing business, $900'))
     def test_github_token_only_to_github(self):
         seen=[]
         class Fake:
