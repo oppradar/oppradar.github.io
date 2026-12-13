@@ -1,0 +1,50 @@
+{
+  "fresh_hours": 48,
+  "watch_hours": 336,
+  "min_score": 40,
+  "sources": [
+    {"name": "Make", "kind": "forum", "url": "https://community.make.com/c/hire-a-pro/hire-help/74.json", "minutes": 5, "buyer_board": true},
+    {"name": "n8n", "locked_board": true, "kind": "forum", "url": "https://community.n8n.io/c/jobs/13.json", "minutes": 5, "buyer_board": true},
+    {"name": "Bubble", "kind": "forum", "url": "https://forum.bubble.io/c/jobs-freelance/13.json", "minutes": 5},
+    {"name": "Streamlit", "kind": "forum", "url": "https://discuss.streamlit.io/c/jobs/24.json", "minutes": 30, "buyer_board": true},
+    {"name": "UiPath", "kind": "forum", "url": "https://forum.uipath.com/c/uipath-jobs/26.json", "minutes": 30, "buyer_board": true},
+    {"name": "GitHub", "kind": "github", "minutes": 10, "queries": ["label:\"💎 Bounty\"", "label:bounty"]},
+    {"name": "Mastodon", "kind": "mastodon", "instance": "mastodon.social", "minutes": 15, "queries": ["hiring", "fedihire", "freelance"], "require": "freelanc\\w*|\\bcontract(?:or)?s?\\b|\\bgigs?\\b|one[ -]off|short[ -]term|paid task|fixed[ -]price|per project|\\bbounty\\b"},
+    {"name": "Bluesky", "kind": "bluesky", "minutes": 5, "queries": ["\"happy to pay\"", "\"looking to hire\"", "\"need someone to\"", "\"paid gig\"", "\"will pay someone\"", "\"looking for a freelancer\""], "enabled": false},
+    {"name": "Hacker News", "kind": "hn", "minutes": 30, "queries": ["\"seeking freelancer\""], "tags": "comment"},
+    {"name": "WordPress", "kind": "rss", "minutes": 15, "url": "https://jobs.wordpress.net/job_category/development/feed/", "buyer_board": true},
+    {"name": "Paid research", "kind": "rss", "minutes": 30, "url": "https://remowork.life/feeds/jobs/paid-research-participant?country=united-kingdom", "buyer_board": true, "secondary": true, "enabled": false},
+    {"name": "AI training", "kind": "rss", "minutes": 30, "url": "https://remowork.life/feeds/jobs/ai-and-data-training?country=united-kingdom", "buyer_board": true, "secondary": true, "category": "AI training"}
+  ],
+  "connector_searches": {
+    "X": [
+      "(\"will pay\" OR \"paid gig\" OR \"happy to pay\") (spreadsheet OR automation OR dashboard OR Python OR website) -is:retweet lang:en",
+      "(\"need someone\" OR \"looking to hire\") (urgent OR today OR asap OR tomorrow) -is:retweet lang:en",
+      "(\"budget is\" OR \"fixed price\") (developer OR Excel OR research OR automation OR data) -is:retweet lang:en"
+    ],
+    "Reddit": [
+      "subreddit:forhire title:hiring",
+      "subreddit:slavelabour title:task",
+      "subreddit:DoneDirtCheap title:task",
+      "subreddit:freelance_forhire title:hiring"
+    ],
+    "LinkedIn": [
+      "\"looking for a freelancer\" AND (automation OR Excel OR dashboard)",
+      "\"recommend someone\" AND (spreadsheet OR automation OR website)"
+    ],
+    "Communities": [
+      "paid task",
+      "will pay",
+      "budget is",
+      "hiring freelancer",
+      "paid bounty",
+      "need this today"
+    ]
+  },
+  "site": {
+    "title": "Opportunity Radar",
+    "tagline": "Fresh paid requests for AI, automation and technical freelance work",
+    "max_items": 500,
+    "per_repo": 3
+  }
+}

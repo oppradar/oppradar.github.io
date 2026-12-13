@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="description" content="A free, continuously updated feed of paid freelance requests for AI, automation, data and code work.">
+<title>{{TITLE}}</title>
+<link rel="alternate" type="application/atom+xml" title="{{TITLE}}" href="feed.xml">
+<link rel="alternate" type="application/json" title="{{TITLE}} JSON" href="feed.json">
+<style>
+:root{--bg:#f4f5f1;--card:#fff;--ink:#14201e;--dim:#5b6b67;--line:#dfe5e0;--accent:#0b6b58;--accent-ink:#fff;--good:#e3f3ea;--good-ink:#11573f;--warn:#fdf0d8;--warn-ink:#7a4507;--chip:#eef1ec}
+@media (prefers-color-scheme:dark){:root{--bg:#101615;--card:#18201f;--ink:#e6ece9;--dim:#9aaaa5;--line:#2a3533;--accent:#4fc3a1;--accent-ink:#06231c;--good:#16352a;--good-ink:#8fe0be;--warn:#3a2c12;--warn-ink:#f2c879;--chip:#212b29}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;-webkit-font-smoothing:antialiased}
+main{width:min(920px,94vw);margin:auto;padding:36px 0 60px}
+h1{margin:0;font-size:clamp(28px,5vw,42px);letter-spacing:-1.4px;line-height:1.1}
+h2{margin:6px 0 0;font-size:18px;line-height:1.35;letter-spacing:-.2px;overflow-wrap:anywhere}
+p{margin:0}a{color:var(--accent);text-decoration:none}a:hover{text-decoration:underline}
+.tag{margin:8px 0 0;color:var(--dim);font-size:16px;max-width:620px}
+.status{display:flex;gap:6px 14px;flex-wrap:wrap;align-items:center;margin-top:16px;font-size:13px;color:var(--dim)}
+.dot{width:8px;height:8px;border-radius:50%;background:#2fa37c;display:inline-block;margin-right:6px}.dot.off{background:#d18b1d}
+details{font-size:13px;color:var(--dim)}summary{cursor:pointer}details ul{margin:8px 0 0;padding-left:18px}
+.banner{margin-top:16px;background:var(--warn);color:var(--warn-ink);padding:10px 14px;border-radius:8px;font-size:14px}
+.controls{position:sticky;top:0;z-index:2;background:var(--bg);padding:14px 0 10px;margin-top:22px;border-bottom:1px solid var(--line)}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.row+.row{margin-top:10px}
+input,select,button{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px 12px}
+input[type=search]{flex:1;min-width:220px}
+button{cursor:pointer}button.chip{background:var(--chip);border-color:transparent;padding:6px 12px;font-size:14px}
+button[aria-pressed=true]{background:var(--accent);color:var(--accent-ink)}
+label.toggle{display:flex;gap:6px;align-items:center;font-size:14px;color:var(--dim);cursor:pointer}
+.count{margin:14px 0 4px;font-size:13px;color:var(--dim)}
+article{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 18px;margin:10px 0}
+.meta{display:flex;justify-content:space-between;gap:10px;font-size:13px;color:var(--dim);flex-wrap:wrap}
+.excerpt{margin:8px 0;color:var(--ink);opacity:.86;overflow-wrap:anywhere}
+.pills{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.pill{font-size:12.5px;padding:2px 8px;border-radius:999px;background:var(--chip);color:var(--dim)}
+.pill.money{background:var(--good);color:var(--good-ink);font-weight:600}.pill.good{background:var(--good);color:var(--good-ink)}.pill.warn{background:var(--warn);color:var(--warn-ink)}
+.empty{text-align:center;color:var(--dim);padding:40px 0}
+#more{display:block;margin:18px auto 0}
+footer{margin-top:40px;padding-top:18px;border-top:1px solid var(--line);font-size:13px;color:var(--dim)}footer p+p{margin-top:8px}
+</style>
+</head>
+<body>
+<main>
+<header>
+ <h1 id="title"></h1>
+ <p class="tag" id="tagline"></p>
+ <div class="status"><span id="fresh"></span><span id="total"></span>
+  <details><summary id="health"></summary><ul id="sources"></ul></details>
+  <span><a href="feed.xml">RSS</a> · <a href="feed.json">JSON</a></span></div>
+ <p class="banner" id="stale" hidden></p>
+</header>
+<div class="controls" role="search">
+ <div class="row"><input type="search" id="q" placeholder="Search: n8n, RAG, Python, £, Shopify…" aria-label="Search listings">
+  <select id="window" aria-label="Posted within"></select>
+  <select id="sort" aria-label="Sort"><option value="new">Newest first</option><option value="score">Strongest signals</option></select></div>
+ <div class="row" id="cats" aria-label="Categories"></div>
+ <div class="row"><label class="toggle"><input type="checkbox" id="budget"> Budget stated</label>
+  <label class="toggle"><input type="checkbox" id="nobounty"> Hide bounties</label>
+  <label class="toggle"><input type="checkbox" id="clean"> Hide items with cautions</label></div>
+</div>
+<p class="count" id="count" aria-live="polite"></p>
+<div id="list"></div>
+<button id="more" hidden>Show more</button>
+<footer>
+ <p><b>How it works.</b> Python scripts on a free scheduled runner read public job boards, community forums, GitHub bounty labels, Hacker News and Mastodon hashtags, keep requests from people who want to pay for AI, automation, data or code work, and publish this static page. No AI models, accounts, tracking or cookies.</p>
+ <p><b>Check before you start.</b> Listings are collected automatically and are not vetted. Amounts are mentions found in the text, not verified budgets. Open the original post to confirm the brief, eligibility, payment terms and whether it is still open. Never pay to apply, share account access or move money for a buyer.</p>
+ <p>Scores rank posts by recency, skill match, stated budget, urgency, scope and reply count. Each link goes to the original post.</p>
+</footer>
+</main>
+<script>
+const data=/*PAYLOAD*/;
+const $=id=>document.getElementById(id),m=data.meta,now=Date.now();
+const H=3600e3,WINDOWS=[[24,'Last 24 hours'],[72,'Last 3 days'],[168,'Last 7 days'],[m.window_days*24,'Last '+m.window_days+' days']];
+const CATS=['AI & LLM','Automation','Data','Web & code','AI training'];
+const state={q:'',win:m.window_days*24,sort:'new',cat:'',budget:false,nobounty:false,clean:false,shown:40};
+function el(parent,tag,text,cls){const e=document.createElement(tag);if(text)e.textContent=text;if(cls)e.className=cls;parent.appendChild(e);return e}
+function ago(t){const h=(now-new Date(t))/H;if(h<1)return Math.max(1,Math.round(h*60))+' min ago';if(h<48)return Math.round(h)+' h ago';return Math.round(h/24)+' days ago'}
+document.title=m.title;$('title').textContent=m.title;$('tagline').textContent=m.tagline;
+const age=(now-new Date(m.generated))/H;
+$('fresh').textContent='Updated '+ago(m.generated);
+$('total').textContent=m.count+' open listings';
+const okSources=m.sources.filter(s=>s.ok).length;
+$('health').textContent=okSources+' of '+m.sources.length+' sources responding';
+for(const s of m.sources){const li=el($('sources'),'li','');el(li,'span','','dot'+(s.ok?'':' off'));li.append(s.name+(s.ok===s.total?'':' · '+s.ok+' of '+s.total+' queries OK'))}
+if(age>3){$('stale').hidden=false;$('stale').textContent='This snapshot is '+ago(m.generated).replace(' ago','')+' old. The updater may be paused; listings may have closed.'}
+else if(!okSources){$('stale').hidden=false;$('stale').textContent='No sources responded on the last update. Showing the most recent listings we have.'}
+// Read filters from the address so a view can be shared.
+const hash=new URLSearchParams(location.hash.slice(1));
+if(hash.has('q'))state.q=hash.get('q');if(CATS.includes(hash.get('cat')))state.cat=hash.get('cat');
+if(hash.get('sort')==='score')state.sort='score';if(+hash.get('h'))state.win=+hash.get('h');
+for(const k of ['budget','nobounty','clean'])state[k]=hash.get(k)==='1';
+for(const [h,label] of WINDOWS){if(h>m.window_days*24)continue;const o=el($('window'),'option',label);o.value=h}
+if(![...$('window').options].some(o=>+o.value===state.win))state.win=m.window_days*24;
+$('window').value=state.win;$('sort').value=state.sort;$('q').value=state.q;
+for(const k of ['budget','nobounty','clean'])$(k).checked=state[k];
+const counts={};for(const p of data.items)for(const c of p.categories)counts[c]=(counts[c]||0)+1;
+for(const c of ['',...CATS.filter(c=>counts[c])]){const b=el($('cats'),'button',(c||'All')+(c?' '+(counts[c]||0):''),'chip');b.dataset.cat=c;b.onclick=()=>{state.cat=c;update()}}
+function match(p){
+ if(now-new Date(p.published)>state.win*H)return false;
+ if(state.cat&&!p.categories.includes(state.cat))return false;
+ if(state.budget&&!p.amounts.length)return false;
+ if(state.nobounty&&p.cautions.some(c=>c.startsWith('Bounty')))return false;
+ if(state.clean&&p.cautions.length)return false;
+ if(state.q){const t=[p.title,p.excerpt,p.source,p.categories.join(' '),p.amounts.join(' ')].join(' ').toLowerCase();if(!state.q.toLowerCase().split(/\s+/).every(w=>t.includes(w)))return false}
+ return true}
+function card(p){
+ const a=el($('list'),'article',''),meta=el(a,'div','','meta');
+ el(meta,'span',p.source+' · '+ago(p.published)+(p.replies==null?'':' · '+p.replies+(p.replies===1?' reply':' replies')));
+ el(meta,'span',p.categories.join(' · '));
+ const h=el(a,'h2',''),link=el(h,'a',p.title);
+ if(/^https:\/\//.test(p.url)){link.href=p.url;link.target='_blank';link.rel='noopener noreferrer nofollow'}
+ el(a,'p',p.excerpt,'excerpt');
+ const pills=el(a,'div','','pills');
+ for(const x of p.amounts)el(pills,'span',x,'pill money');
+ for(const x of p.badges.filter(b=>b!=='Budget stated'))el(pills,'span',x,'pill good');
+ for(const x of p.cautions)el(pills,'span',x,'pill warn');
+}
+function update(){
+ const h=new URLSearchParams();
+ if(state.q)h.set('q',state.q);if(state.cat)h.set('cat',state.cat);if(state.sort!=='new')h.set('sort',state.sort);
+ if(state.win!==m.window_days*24)h.set('h',state.win);for(const k of ['budget','nobounty','clean'])if(state[k])h.set(k,'1');
+ history.replaceState(null,'',h.toString()?'#'+h:location.pathname+location.search);
+ for(const b of $('cats').children)b.setAttribute('aria-pressed',b.dataset.cat===state.cat);
+ let rows=data.items.filter(match);
+ rows.sort(state.sort==='score'?(a,b)=>b.score-a.score||(b.published>a.published?1:-1):(a,b)=>b.published>a.published?1:-1);
+ $('list').replaceChildren();
+ rows.slice(0,state.shown).forEach(card);
+ $('count').textContent=rows.length?rows.length+(rows.length===1?' listing':' listings')+' match':'';
+ if(!rows.length)el($('list'),'p',data.items.length?'Nothing matches these filters. Try a wider time range or clear the search.':'No listings yet. The next update will add any new requests.','empty');
+ $('more').hidden=rows.length<=state.shown;
+}
+let timer;$('q').oninput=e=>{clearTimeout(timer);timer=setTimeout(()=>{state.q=e.target.value.trim();state.shown=40;update()},120)};
+$('window').onchange=e=>{state.win=+e.target.value;state.shown=40;update()};
+$('sort').onchange=e=>{state.sort=e.target.value;update()};
+for(const k of ['budget','nobounty','clean'])$(k).onchange=e=>{state[k]=e.target.checked;state.shown=40;update()};
+$('more').onclick=()=>{state.shown+=40;update()};
+update();
+</script>
+</body>
+</html>

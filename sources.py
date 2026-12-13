@@ -1,0 +1,170 @@
+"""Read-only connectors. No API keys, paid requests, crawling or login automation."""
+import datetime as dt
+import email.utils
+import html
+import json
+import os
+import re
+import time
+import urllib.parse as url
+import urllib.request as http
+import xml.etree.ElementTree as ET
+
+UTC = dt.timezone.utc
+
+def iso(ts):
+    return dt.datetime.fromtimestamp(ts, UTC).isoformat(timespec='seconds').replace('+00:00','Z')
+
+def epoch(raw):
+    if isinstance(raw, (int,float)):
+        return int(raw)
+    try:
+        date = dt.datetime.fromisoformat(raw.replace('Z','+00:00'))
+    except ValueError:
+        date = email.utils.parsedate_to_datetime(raw)
+    if date.tzinfo is None:
+        raise ValueError('timezone required')
+    return int(date.timestamp())
+
+def clean(s):
+    s = re.sub(r'<[a-zA-Z/!][^>]{0,500}>', ' ', str(s or '')[:24000])
+    return ' '.join(html.unescape(s).split())[:5000]
+
+def canonical(raw):
+    p = url.urlsplit(raw.strip())
+    if p.scheme != 'https' or not p.hostname or p.username or re.search(r'[\s\\\x00-\x1f]', raw):
+        raise ValueError('invalid HTTPS link')
+    q = [(k,v) for k,v in url.parse_qsl(p.query,keep_blank_values=True)
+         if not k.lower().startswith('utm_') and k.lower() not in ('fbclid','gclid','ref_src')]
+    return url.urlunsplit(('https',p.netloc.lower(),p.path.rstrip('/') or '/',url.urlencode(q),''))
+    
+def jobs(cfg,now):
+    since = iso(now-cfg['watch_hours']*3600)
+    for s in cfg['sources']:
+        if not s.get('enabled',True):
+            continue
+        for phrase in s.get('queries',['']):
+            kind = s['kind']
+            if kind == 'github':
+                endpoint = 'https://api.github.com/search/issues?' + url.urlencode(dict(
+                    q='is:issue is:open no:assignee created:>='+since[:10]+' '+phrase,
+                    sort='created',order='desc',per_page=100))
+            elif kind == 'hn':
+                params = dict(query=phrase,numericFilters='created_at_i>'+str(epoch(since)),hitsPerPage=70)
+                if s.get('tags'):
+                    params['tags'] = s['tags']
+                endpoint = 'https://hn.algolia.com/api/v1/search_by_date?' + url.urlencode(params)
+            elif kind == 'mastodon':
+                endpoint = ('https://'+s.get('instance','mastodon.social')+'/api/v1/timelines/tag/'
+                            + url.quote(phrase.lstrip('#'),safe='')+'?limit=40')
+            elif kind == 'bluesky':
+                endpoint = 'https://public.api.bsky.app/xrpc/app.bsky.feed.searchPosts?' + url.urlencode(dict(
+                    q=phrase,sort='latest',lang='en',since=since,limit=75))
+            else:
+                endpoint = s['url']
+            if not endpoint.startswith('https://'):
+                raise ValueError('Use HTTPS feed URLs only')
+            yield s['name']+(' / '+phrase if phrase else ''),s,endpoint
+
+class HTTPSOnly(http.HTTPRedirectHandler):
+    def redirect_request(self,req,fp,code,msg,headers,newurl):
+        if not newurl.startswith('https://'):
+            raise ValueError('blocked insecure redirect')
+        new=super().redirect_request(req,fp,code,msg,headers,newurl)
+        if new is not None and url.urlsplit(newurl).netloc!=url.urlsplit(req.full_url).netloc:
+            new.remove_header('Authorization')
+        return new
+
+def fetch(endpoint,etag=''):
+    headers={'User-Agent':'OpportunityRadar/1.0 (personal feed reader)', 'Accept':'*/*'}
+    if etag:
+        headers['If-None-Match']=etag
+    # The token Actions provides raises GitHub's search limit. It is only ever sent to GitHub's API.
+    if os.getenv('GITHUB_TOKEN') and url.urlsplit(endpoint).netloc=='api.github.com':
+        headers['Authorization']='Bearer '+os.environ['GITHUB_TOKEN']
+    with http.build_opener(HTTPSOnly()).open(http.Request(endpoint,headers=headers),timeout=12) as r:
+        data=r.read(4_000_001)
+        if len(data)>4_000_000:
+            raise ValueError('over 4 MB')
+        return data,r.headers.get('ETag','')
+
+def rss(data):
+    if re.search(br'<!DOCTYPE|<!ENTITY',data.replace(b'\0',b''),re.I):
+        raise ValueError('unsafe XML')
+    root=ET.fromstring(data)
+    for node in root.iter():
+        node.tag=node.tag.rsplit('}',1)[-1]
+    if root.tag not in ('rss','feed','RDF'):
+        raise ValueError('not an RSS or Atom response')
+    for el in root.iter():
+        if el.tag not in ('entry','item'):
+            continue
+        def first(*tags):
+            for tag in tags:
+                item=el.find(tag)
+                if item is not None and item.text:
+                    return ''.join(item.itertext())
+            return ''
+        link=next((a.get('href') or a.text for a in el.findall('link')
+                   if a.get('rel','alternate')=='alternate'),None)
+        yield dict(title=first('title'),text=first('encoded','content','description','summary'),
+                   published=first('pubDate','published','date','updated'),url=link or first('guid'))
+
+def parse(s,data):
+    kind=s['kind']
+    if kind=='rss':
+        yield from rss(data)
+        return
+    obj=json.loads(data)
+    if kind=='forum':
+        root='https://'+url.urlsplit(s['url']).netloc
+        for t in obj['topic_list']['topics']:
+            if any(t.get(k) for k in ('archived','pinned','has_accepted_answer')) or t.get('visible') is False:
+                continue
+            yield dict(title=t['title'],text=t.get('excerpt',''),published=t['created_at'],
+                       url=root+'/t/'+t['slug']+'/'+str(t['id']),inactive=t.get('closed',False) and not s.get('locked_board'),
+                       replies=None if s.get('locked_board') else max(0,t.get('posts_count',1)-1))
+    elif kind=='github':
+        for t in obj['items']:
+            if 'pull_request' in t or t.get('assignees') or t.get('state')!='open' or t.get('locked'):
+                continue
+            yield dict(title=t['title'],text=t.get('body'),url=t['html_url'],
+                       published=t['created_at'],replies=t.get('comments'))
+    elif kind=='hn':
+        for t in obj['hits']:
+            # Avoid matching a comment solely because of the parent story.
+            body=t.get('comment_text') or t.get('story_text') or ''
+            yield dict(title=t.get('title') or clean(body)[:110],text=body,
+                       url='https://news.ycombinator.com/item?id='+str(t['objectID']),
+                       published=t['created_at'],replies=t.get('num_comments'))
+    elif kind=='bluesky':
+        for t in obj['posts']:
+            body=t['record']['text']
+            yield dict(title=clean(body)[:110],text=body,published=t['record']['createdAt'],
+                       url='https://bsky.app/profile/'+t['author']['did']+'/post/'+t['uri'].split('/')[-1],
+                       replies=t.get('replyCount'))
+    elif kind=='mastodon':
+        for t in obj:
+            if t.get('reblog') or t.get('visibility')!='public' or not str(t.get('url','')).startswith('https://'):
+                continue
+            body=t.get('content','')
+            yield dict(title=clean(body)[:110],text=body,published=t['created_at'],url=t['url'],
+                       replies=t.get('replies_count'))
+    else:
+        raise ValueError('unknown source type '+kind)
+
+def wait_after(error,failures,now):
+    headers=getattr(error,'headers',{}) or {}
+    delay=min(6*3600,300*2**min(7,failures-1))
+    if getattr(error,'code',0) in (401,403,429):
+        delay=max(delay,3600)
+    retry=headers.get('Retry-After')
+    if retry:
+        try:
+            delay=max(delay,int(retry) if retry.isdigit() else epoch(retry)-now)
+        except (TypeError, ValueError, OverflowError):
+            pass
+    reset=headers.get('X-RateLimit-Reset','')
+    if reset.isdigit():
+        delay=max(delay,int(reset)-now+1)
+    return delay

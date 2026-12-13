@@ -1,0 +1,101 @@
+"""Static public site: index.html, feed.json and feed.xml. No accounts, no server, no tracking."""
+import json
+import os
+from pathlib import Path
+from xml.sax.saxutils import escape
+
+ROOT=Path(__file__).resolve().parent
+BADGES={'amount mentioned':'Budget stated','fast payment language':'Fast pay','urgent language':'Urgent',
+        'bounded scope':'One-off','few replies':'Few replies'}
+CAUTIONS={'check bounty funding and acceptance':'Bounty: paid only if accepted','slow payment terms':'Slow payment terms',
+          'platform payout rules':'Marketplace payout rules','rate may not be total':'Rate, not a total',
+          'small amount':'Small amount','check payment method':'Crypto or unusual payment',
+          'longer engagement':'Longer engagement','location or language restricted':'Location or language limits',
+          'check eligibility and onboarding':'Onboarding required','preview only':'Short preview: open the post',
+          'busy thread':'Busy thread','no pay evidence':'No budget stated'}
+HIDDEN={'older post'}  # the card already shows the post's age
+
+def dump(obj):
+    return json.dumps(obj,ensure_ascii=False,separators=(',',':'))
+
+def save(path,txt):
+    temp=path.with_suffix(path.suffix+'.tmp')
+    temp.write_text(txt,encoding='utf8')
+    temp.replace(path)
+
+def site_url():
+    if os.getenv('SITE_URL'):
+        return os.environ['SITE_URL'].rstrip('/')+'/'
+    repo=os.getenv('GITHUB_REPOSITORY','')
+    if '/' in repo:
+        owner,name=repo.split('/',1)
+        return f'https://{owner.lower()}.github.io/{name}/' if name.lower()!=owner.lower()+'.github.io' else f'https://{name.lower()}/'
+    return ''
+
+def repo_key(url):
+    parts=url.split('/')
+    return '/'.join(parts[2:5]) if 'github.com' in parts[2] else None
+
+def public(items,cfg):
+    """Keep short excerpts and links only. Cap repetitive bounty repositories."""
+    site=cfg.get('site',{})
+    per_repo,seen,out=site.get('per_repo',3),{},[]
+    for p in sorted(items,key=lambda a:-a['score']):
+        key=repo_key(p['url'])
+        if key:
+            seen[key]=seen.get(key,0)+1
+            if seen[key]>per_repo:
+                continue
+        excerpt=p['evidence']
+        whole=p['title']+' '+p['text']
+        if not (whole.startswith(excerpt) or p['text'].startswith(excerpt)) and ' ' in excerpt:
+            excerpt='…'+excerpt.split(' ',1)[1]  # the excerpt was cut from the middle of the post
+        if len(excerpt)>320:
+            excerpt=excerpt[:317].rsplit(' ',1)[0]+'…'
+        out.append(dict(id=p['id'],title=p['title'],url=p['url'],source=p['source'].split(' / ')[0],
+                        published=p['published'],score=p['score'],categories=[p['category']] if p.get('category') else p['skills'],
+                        amounts=p['amount_mentions'],timing=p['timing'],replies=p['replies'],
+                        badges=[BADGES[s] for s in p['signals'] if s in BADGES],
+                        cautions=[CAUTIONS.get(c,c) for c in p['checks'] if c not in HIDDEN],excerpt=excerpt))
+    out.sort(key=lambda a:a['published'],reverse=True)
+    return out[:site.get('max_items',500)]
+
+def atom(items,status,base,title):
+    entries=[]
+    for p in items[:60]:
+        summary=' · '.join(filter(None,[', '.join(p['amounts']),', '.join(p['categories']),p['excerpt']]))
+        entries.append(f"""<entry><id>urn:radar:{p['id']}</id><title>{escape(p['title'])}</title>
+<link href="{escape(p['url'],{'"':'&quot;'})}"/><updated>{p['published']}</updated><published>{p['published']}</published>
+<author><name>{escape(p['source'])}</name></author><summary>{escape(summary)}</summary></entry>""")
+    self_link=f'<link rel="self" href="{escape(base)}feed.xml"/><link href="{escape(base)}"/>' if base else ''
+    return (f'<?xml version="1.0" encoding="utf-8"?>\n<feed xmlns="http://www.w3.org/2005/Atom">'
+            f'<id>{escape(base or "urn:radar:feed")}</id><title>{escape(title)}</title>{self_link}'
+            f'<updated>{status["generated"]}</updated>\n'+'\n'.join(entries)+'\n</feed>\n')
+
+def publish(items,status,cfg,out):
+    out.mkdir(parents=True,exist_ok=True)
+    site=cfg.get('site',{})
+    title=site.get('title','Opportunity Radar')
+    rows=public(items,cfg)
+    feeds=status['feeds']
+    families={}
+    for f in feeds:
+        name=f['name'].split(' / ')[0]
+        ok=not f['failures'] and f['success']>0
+        fam=families.setdefault(name,dict(name=name,ok=0,total=0,checked=0))
+        fam['ok']+=ok
+        fam['total']+=1
+        fam['checked']=max(fam['checked'],f['checked'] or 0)
+    meta=dict(generated=status['generated'],title=title,tagline=site.get('tagline',''),
+              window_days=round(cfg['watch_hours']/24),count=len(rows),
+              healthy=status['healthy'],configured=status['configured'],sources=list(families.values()))
+    payload=dump(dict(meta=meta,items=rows))
+    for ch in '<>&':  # keep listing text from closing the script element
+        payload=payload.replace(ch,'\\u%04x'%ord(ch))
+    page=(ROOT/'site.html').read_text(encoding='utf8')
+    save(out/'index.html',page.replace('{{TITLE}}',escape(title)).replace('/*PAYLOAD*/',payload))
+    save(out/'feed.json',json.dumps(dict(meta=meta,items=rows),ensure_ascii=False,indent=1))
+    save(out/'feed.xml',atom(rows,status,site_url(),title))
+    save(out/'robots.txt','User-agent: *\nAllow: /\n')
+    print('Site written:',out/'index.html',len(rows),'listings',flush=True)
+    return rows

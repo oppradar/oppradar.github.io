@@ -1,0 +1,49 @@
+name: Update feed
+
+on:
+  schedule:
+    - cron: "7,22,37,52 * * * *"   # every 15 minutes; GitHub may start scheduled runs late
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: radar
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+
+      # The SQLite store keeps listings and per-source cooldowns between runs.
+      # A fresh key each run with a prefix restore always loads the latest copy.
+      - uses: actions/cache@v4
+        with:
+          path: data/radar.sqlite
+          key: radar-db-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: radar-db-
+
+      - name: Run tests
+        run: python3 -m unittest
+
+      - name: Collect and build the site
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          SITE_URL: ${{ vars.SITE_URL }}
+        run: python3 -u radar.py site --data data --out public
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: public
+
+      - id: deploy
+        uses: actions/deploy-pages@v4

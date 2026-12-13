@@ -1,0 +1,187 @@
+import contextlib
+import io
+import json
+from pathlib import Path
+import tempfile
+import unittest
+from unittest.mock import patch
+from urllib.error import HTTPError
+import radar, rank, sources, publish
+
+NOW=sources.epoch('2026-12-13T20:00:00Z')
+CFG=json.loads((radar.ROOT/'settings.json').read_text())
+SRC={'name':'External','kind':'import'}
+
+def row(text='Need someone to automate Excel today. Budget £550. Payment on delivery.', age=1, link='https://example.org/1'):
+    return dict(source='X',url=link,title=text,text=text,published=sources.iso(NOW-age*3600))
+
+def score(*args,**kwargs):
+    return rank.assess(rank.normal(row(*args,**kwargs),SRC),NOW,CFG)
+
+class Ranking(unittest.TestCase):
+    def test_fast(self):
+        p=score()
+        self.assertEqual((p['lane'],p['timing'],p['amount_mentions']),('priority','fast terms mentioned',['£550']))
+    def test_urgent_only(self):
+        p=score('Need someone to build a dashboard today')
+        self.assertEqual((p['timing'],p['lane']),('unknown','review'))
+    def test_delayed(self):
+        self.assertEqual(score('Hiring an Excel developer today for £550, net 30')['lane'],'watch')
+        self.assertEqual(score(link='https://www.upwork.com/jobs/123')['lane'],'watch')
+        self.assertEqual(score('Paid Python bounty $800 after merge')['lane'],'watch')
+    def test_sellers_and_exclusions(self):
+        for text in ('[For hire] Python developer £550 today','Need someone to fix this Excel spreadsheet for free only','Need a full-time developer £550','Need someone for a Python bug bounty £550','Looking to hire an Excel freelancer but found someone'):
+            self.assertIsNone(score(text),text)
+    def test_focus(self):
+        self.assertIsNone(score('Need someone to walk my dog today, will pay £550'))
+        p=score('Looking to hire someone to build a RAG chatbot with OpenAI. Budget $800')
+        self.assertEqual(p['skills'][0],'AI & LLM')
+        self.assertIn('location or language restricted',score('Hiring a Python developer £550 today, US only')['checks'])
+        self.assertIsNone(score('[Bounty Proposal] Python importer $300'))
+    def test_rate_and_small(self):
+        self.assertIn('rate may not be total',score('Hiring a Python developer today at £75/hour')['checks'])
+        self.assertEqual(score('Need someone today to build a website £5')['lane'],'watch')
+    def test_age(self):
+        self.assertIsNone(score(age=CFG['watch_hours']+1))
+        self.assertIsNone(score(age=-24))
+        self.assertEqual(score(age=50)['lane'],'watch')
+    def test_safe_url(self):
+        with self.assertRaises(ValueError): score(link='javascript:alert(1)')
+        self.assertEqual(score()['id'],score(link='https://example.org/1/?utm_campaign=X#foo')['id'])
+    def test_replies(self):
+        a=rank.normal(row(),SRC)
+        a['replies']=1
+        b=dict(a,replies=22)
+        self.assertGreater(rank.assess(a,NOW,CFG)['score'],rank.assess(b,NOW,CFG)['score'])
+
+class Readers(unittest.TestCase):
+    def test_xml(self):
+        data=b'<rss><channel><item><title>Test</title><pubDate>Sun, 13 Dec 2026 20:00:00 GMT</pubDate><link>https://example.org</link></item></channel></rss>'
+        self.assertEqual(sources.epoch(next(sources.rss(data))['published']),NOW)
+        atom=b'<feed xmlns="http://www.w3.org/2005/Atom"><entry><title>A</title><link href="https://example.org/1"/><updated>2026-12-13T20:00:00Z</updated></entry></feed>'
+        self.assertEqual(next(sources.rss(atom))['url'],row()['url'])
+        with self.assertRaises(ValueError): list(sources.rss(b'<!DOCTYPE rss><rss/>'))
+    def test_github(self):
+        t=dict(title='Python importer',body='$800 bounty',html_url='https://github.com/demo/test/issues/2',state='open',created_at=sources.iso(NOW))
+        src=dict(kind='github',name='GH')
+        result=list(sources.parse(src,json.dumps(dict(items=[t,dict(t,assignees=['a']),dict(t,pull_request={})]))))
+        self.assertEqual(len(result),1)
+        self.assertEqual(rank.assess(rank.normal(result[0],src),NOW,CFG)['lane'],'watch')
+    def test_social(self):
+        b=dict(author=dict(did='did:plc:abc'),record=dict(text=row()['text'],createdAt=sources.iso(NOW)),uri='at://abc/post/xyz')
+        self.assertTrue(next(sources.parse(dict(kind='bluesky'),json.dumps(dict(posts=[b]))))['url'].endswith('/post/xyz'))
+        h=dict(comment_text='<p>test</p>',objectID='3',created_at=sources.iso(NOW))
+        self.assertEqual(next(sources.parse(dict(kind='hn'),json.dumps(dict(hits=[h]))))['title'],'test')
+    def test_closed_forum(self):
+        t=dict(id=1,title='Automation expert needed',slug='job',created_at=sources.iso(NOW),closed=True)
+        data=json.dumps(dict(topic_list=dict(topics=[t,dict(t,pinned=True)])))
+        for s in CFG['sources'][:2]:
+            rows=list(sources.parse(s,data))
+            self.assertEqual(len(rows),1)
+            self.assertEqual(rows[0]['inactive'],s['name']!='n8n')
+    def test_skip_body_links(self):
+        t=dict(post_stream=dict(posts=[dict(post_number=1,cooked='<p>Budget £500</p>')]),id=77)
+        r=row(link='https://community.make.com/t/demo/77')
+        with patch('sources.fetch',return_value=(json.dumps(t),'')) as fetch, patch('time.sleep'):
+            radar.enrich(CFG['sources'][0],[r],NOW,set())
+            fetch.assert_called_once_with('https://community.make.com/t/77.json')
+            self.assertTrue(r['detailed'])
+    def test_mastodon(self):
+        t=dict(content='<p>Hiring an n8n expert</p>',created_at=sources.iso(NOW),url='https://mastodon.social/@a/1',visibility='public',replies_count=0)
+        rows=list(sources.parse(dict(kind='mastodon'),json.dumps([t,dict(t,reblog={'id':'2'}),dict(t,visibility='unlisted')])))
+        self.assertEqual([r['title'] for r in rows],['Hiring an n8n expert'])
+        jobs=list(sources.jobs(dict(CFG,sources=[dict(kind='mastodon',name='M',queries=['#fedihire'])]),NOW))
+        self.assertEqual(jobs[0][2],'https://mastodon.social/api/v1/timelines/tag/fedihire?limit=40')
+    def test_github_token_only_to_github(self):
+        seen=[]
+        class Fake:
+            def open(self,req,timeout): seen.append(req.get_header('Authorization')); raise OSError()
+        with patch.dict('os.environ',{'GITHUB_TOKEN':'t'}),patch('urllib.request.build_opener',return_value=Fake()):
+            for u in ('https://api.github.com/search/issues','https://hn.algolia.com/api'):
+                with self.assertRaises(OSError): sources.fetch(u)
+        self.assertEqual(seen,['Bearer t',None])
+    def test_wait(self):
+        e=HTTPError('x',429,'limit',{'Retry-After':'5000'},None)
+        self.assertGreaterEqual(sources.wait_after(e,1,NOW),5000)
+
+class Workflow(unittest.TestCase):
+    def setUp(self):
+        tmp=tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root=Path(tmp.name)
+        for d in ('inbox','processed','out'): (self.root/d).mkdir()
+        self.db=radar.connect(self.root)
+        self.addCleanup(self.db.close)
+        c=contextlib.redirect_stdout(io.StringIO())
+        c.__enter__()
+        self.addCleanup(c.__exit__,None,None,None)
+    def test_repeat_dismiss(self):
+        radar.ingest(self.db,[row()]*3,None,NOW,CFG)
+        self.assertEqual(len(radar.ranked(self.db,CFG,NOW)),1)
+        self.db.execute("update posts set stage='dismissed'")
+        radar.ingest(self.db,[row()],None,NOW,CFG)
+        self.assertFalse(radar.ranked(self.db,CFG,NOW))
+    def test_duplicate_text(self):
+        a=row(row()['text']+' I have a monthly spreadsheet and four CSV files.')
+        radar.ingest(self.db,[a,dict(a,url='https://example.org/2')],None,NOW,CFG)
+        self.assertEqual(len(radar.ranked(self.db,CFG,NOW)),1)
+    def test_health_and_cooldown(self):
+        cfg=dict(CFG,sources=[dict(kind='hn',name='HN',minutes=5),dict(kind='github',name='GH',minutes=10)])
+        def read(url,tag):
+            if 'github' in url: raise HTTPError(url,429,'retry',{'Retry-After':'7200'},None)
+            return b'{"hits":[]}', 'a'
+        with patch('sources.fetch',side_effect=read) as fetch:
+            radar.collect(self.db,cfg,NOW)
+            radar.collect(self.db,cfg,NOW+60)
+            self.assertEqual(fetch.call_count,2)
+            self.assertEqual(radar.report(self.db,self.root,cfg,NOW),1)
+            self.assertEqual(self.db.execute("select due from feeds where name='GH'").fetchone()[0],NOW+7200)
+    def test_inbox(self):
+        test=self.root/'inbox'/'rows.jsonl'
+        test.write_text(json.dumps(row())+'\n{}\n')
+        self.assertEqual(radar.inbox(self.db,self.root,CFG,NOW),1)
+        self.assertTrue(test.exists())
+        test.write_text(json.dumps(row()))
+        self.assertEqual(radar.inbox(self.db,self.root,CFG,NOW),0)
+        self.assertFalse(test.exists())
+        self.assertEqual(len(radar.ranked(self.db,CFG,NOW)),1)
+    def test_html_safe(self):
+        radar.ingest(self.db,[row(row()['text']+' &lt;/script&gt;&lt;script&gt;alert(1)')],None,NOW,CFG)
+        radar.report(self.db,self.root,CFG,NOW)
+        out=self.root/'out'
+        self.assertEqual((out/'index.html').read_text().count('</script>'),1)
+        self.assertEqual(json.loads((out/'queue.jsonl').read_text())['lane'],'priority')
+
+    def test_site(self):
+        rows=[row(f'Hiring: [bounty] fix Python importer issue number {i}. $100 on merge.',link=f'https://github.com/spam/repo/issues/{i}') for i in range(6)]
+        rows.append(row('Need someone to build an n8n workflow &lt;script&gt;alert(1)&lt;/script&gt; Budget £400',link='https://example.org/n8n'))
+        radar.ingest(self.db,rows,None,NOW,CFG)
+        site=self.root/'site'
+        radar.report(self.db,self.root,CFG,NOW,site=site)
+        html=(site/'index.html').read_text()
+        self.assertEqual(html.count('</script>'),1)
+        items=json.loads((site/'feed.json').read_text())['items']
+        self.assertEqual(sum('github.com' in p['url'] for p in items),CFG['site']['per_repo'])
+        self.assertNotIn('stage',items[0])
+        import xml.etree.ElementTree as ET
+        self.assertEqual(len(ET.parse(site/'feed.xml').getroot().findall('{http://www.w3.org/2005/Atom}entry')),len(items))
+
+
+class OptionalAPIs(unittest.TestCase):
+    def test_social_disabled(self):
+        import social,sys
+        for name in ('x','reddit'):
+            with patch.object(sys,'argv',['social.py',name]),patch('urllib.request.build_opener') as net,contextlib.redirect_stderr(io.StringIO()):
+                with self.assertRaises(SystemExit): social.main()
+                net.assert_not_called()
+    def test_x(self):
+        import social
+        result=list(social.decode('x',dict(data=[dict(id='123',created_at=sources.iso(NOW),text=row()['text'])])))
+        self.assertEqual(result[0]['url'],'https://x.com/i/status/123')
+    def test_reddit(self):
+        import social
+        post=dict(permalink='/r/forhire/comments/abc/title/',title=row()['title'],created_utc=NOW)
+        data=dict(data=dict(children=[dict(data=post),dict(data=dict(post,locked=True))]))
+        self.assertEqual(len(list(social.decode('reddit',data))),1)
+
+if __name__=='__main__': unittest.main()

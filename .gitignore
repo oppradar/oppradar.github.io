@@ -1,0 +1,8 @@
+data/
+public/
+__pycache__/
+*.tmp
+.lock
+# Private sprint notes and local previews
+GROK.md
+Preview.html

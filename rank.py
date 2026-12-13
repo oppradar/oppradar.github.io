@@ -1,0 +1,126 @@
+"""Conservative prioritisation for a short, direct-payment sprint."""
+import hashlib
+import re
+from sources import clean, canonical, epoch, iso
+
+SKILLS={
+    'AI & LLM':r'ai agents?|agentic|llms?|gpt\S*|chatgpt|openai|claude|anthropic|gemini|mistral|llama|langchain|langgraph|llamaindex|crewai|rag|retrieval.augmented|prompt engineer\w*|machine learning|ml (?:engineer|model)\w*|deep learning|computer vision|nlp|chat ?bots?|voice (?:agents?|ai)|ai (?:automation|integration|assistant|app|tool|engineer|developer|model|feature|solution)s?|generative ai|gen ?ai|fine.tun\w*|vector (?:database|db|store)s?|embeddings?|hugging ?face|pytorch|tensorflow|stable diffusion|whisper|elevenlabs|mcp server|ai training|ai evaluat\w*|train ai|data labell?ing|annotat\w+',
+    'Automation':r'automat\w+|n8n|make\.com|zapier|workflow\w*|integrat\w+|airtable|webhook\w*|bots?|scrap\w+|rpa|uipath|power automate|apps script|retool|crm|hubspot|gohighlevel|ghl',
+    'Data':r'data (?:clean\w*|entry|analys\w*|extract\w*|collect\w*|processing|pipeline|engineer\w*)|etl|database|csv|pdf|sql|postgres\w*|supabase|datasets?|excel|vba|spreadsheet|power query|google sheets?|dashboard|power bi|reconcil\w*|bigquery|snowflake|analytics',
+    'Web & code':r'web ?site\w*|landing page|shopify|wordpress|webflow|bubble(?:\.io)?|flutterflow|developer|programmer|coding|python|scripts?|javascript|typescript|node(?:\.?js)?|react|next\.?js|vue|rust|golang|java|php|laravel|django|flask|fastapi|web app|apis?|software|plugin\w*|chrome extension|html|bug fix|saas|apps?|mvp|backend|frontend|full.?stack'
+}
+SELL=r'\b(?:for hire|seeking work|looking for (?:a |new )?(?:work|clients?|job|gigs?|opportunities)|available for (?:hire|work|freelance|projects)|my services|hire me|i (?:build|offer|speciali[sz]e in)|we (?:offer|build) (?:custom|websites)|taking on (?:new|\d+)|open to work|commissions open)\b'
+BUY=r'\b(?:\[?hiring|seeking (?:a |an )?(?:freelancer|developer|contractor|expert)|need(?:ing)? (?:help|a |an |someone|this|to hire)|(?:looking|searching) (?:to (?:hire|pay)|for (?:a |an |someone|help|freelance))|(?:developer|expert|freelancer|editor|automation|help) (?:needed|required|wanted)|can (?:anyone|someone) (?:build|fix|help|recommend|make|create)|who can (?:build|fix|make)|paid (?:gig|task|project|opportunity)|paying (?:someone|for)|looking for recommendations for|(?:happy|willing) to pay|will pay|bounty|task\])'
+EXCLUDE=r'\b(?:no budget|unpaid|for free only|exposure only|commission[ -]only|commission, remote|equity[ -]only|no pay\b|rev(?:enue)?[ -]share only|position filled|role filled|found someone|no longer (?:needed|hiring|looking)|closed to applications|full[ -]?time|per annum|annual salary|permanent position|w-?2 only|benefits package|401k|internship|intern|director role|senior role|new remote role|now hiring!)\b'
+SALARY=r'(?:/\s?(?:yr|year)\b|\bper (?:year|annum)\b|\bsalary\b|\ba year\b|[$£€]\s?\d{2,3}k\s?(?:-|–|to)|\bk\s?/\s?yr)'
+LOCAL=r'\b(?:us only|us residents only|us citizens?|must be (?:based |located )?in (?:the )?(?:us|usa|united states|uk|canada|india|australia|eu)|(?:spanish|french|german|portuguese) required|security clearance)\b'
+RISK=r'\b(?:bug bounty|security bounty|vulnerabilit\w*|penetration testing|exploit development|bypass\w*|phishing|malware|credential\w*|fake reviews?|money mule|account rental|rent (?:your|my) account|seed phrase|deposit required|registration fee|pay to apply|homework|take my exam|bounty proposal|write my (?:essay|dissertation)|onlyfans)\b'
+URGENT=r'\b(?:urgent\w*|asap|today|tonight|tomorrow|immediately|by morning|last.minute|rush job|within (?:one|two|1|2) days?|(?:[1-9]|[1-3]\d|4[0-8])[ -]?(?:h|hrs?|hours?))\b'
+FAST=r'\b(?:pay(?:ment|ing)? (?:on (?:delivery|completion)|today|immediately|same day|up[ -]?front|within (?:24|48) hours)|same.day payment|instant payment|deposit (?:paid )?upfront|upfront (?:pay\w*|deposit))\b'
+SLOW=r'\b(?:net[ -]?(?:7|14|15|30|45|60|90)|(?:pay\w*|invoice) (?:in |after )?(?:[3-9]|\d\d+) days|monthly pay|paid monthly|after merge|paid weekly|weekly payout|upon merge)\b'
+PAID=r'\b(?:budget|paid|paying|happy to pay|will pay|payment|fixed (?:price|fee)|bounty|willing to pay|compensation|reward|cash)\b'
+LONG=r'\b(?:ongoing|long[ -]term|part[ -]?time|per month|retainer|\d+[ -]?(?:weeks?|months?)|[3-9]\d[ -]?days?)\b'
+MONEY=re.compile(r'(?<!\w)(?:(?:GBP|USD|EUR|CAD|AUD|INR|US\$|[$£€₹])\s?\d[\d,]*(?:\.\d+)?(?:[kK]\b)?|\d[\d,]*(?:\.\d+)?\s?(?:GBP|USD|EUR|CAD|AUD|INR)\b)(?:\s?(?:-|–|to)\s?(?:[$£€₹]|GBP|USD|EUR)?\s?\d[\d,]*(?:\.\d+)?[kK]?)?(?:\s?(?:/|per )\s?(?:hours?|hrs?|h|days?|months?|years?|mo|yr)\b)?',re.I)
+
+def normal(row,s):
+    link=canonical(row['url'])
+    body=clean(row.get('text'))
+    title=clean(row.get('title'))[:220] or body[:110]
+    if not title:
+        raise ValueError('missing title and text')
+    stamp=epoch(row['published'])
+    replies=row.get('replies')
+    replies=None if replies in ('',None) else max(0,int(replies))
+    return dict(id=hashlib.sha256(link.encode()).hexdigest()[:16],url=link,
+                source=clean(s['name'])[:64],title=title,text=body,published=iso(stamp),
+                replies=replies,board=s.get('buyer_board',False),secondary=s.get('secondary',False),
+                kind=s['kind'],inactive=bool(row.get('inactive')),detailed=bool(row.get('detailed')),
+                require=s.get('require'),category=s.get('category'))
+
+def assess(post,now,cfg):
+    age=(now-epoch(post['published']))/3600
+    if post.get("inactive") or age< -0.1 or age>cfg['watch_hours']:
+        return None
+    title,body=post['title'],post['text']
+    content=body if body.startswith(title) else title+' '+body
+    t=content.casefold().replace('’',"'")
+    if any(re.search(pattern,t) for pattern in [EXCLUDE,RISK,SALARY]) or re.search(SELL,t[:250]):
+        return None
+    if post.get('require') and not re.search(post['require'],t):
+        return None
+    gh=post['kind']=='github'
+    if not (post['board'] or gh or re.search(BUY,t) or re.search(r'\[(task|hiring)\]',t)):
+        return None
+    skills=[k for k,v in SKILLS.items() if re.search(r'\b(?:'+v+r')\b',t)]
+    amounts=list(dict.fromkeys(m.group() for m in MONEY.finditer(content)))[:4]
+    paid=bool(amounts or re.search(PAID,t))
+    urgent=bool(re.search(URGENT,t))
+    if not (skills or gh):
+        return None
+    if not (post['board'] or gh or paid or urgent or re.search(r'\b(?:hir(?:e|ing)|freelancer|contractor)\b',t)):
+        return None
+    flags=[]
+    score=15
+    why=[]
+    def add(n,reason):
+        nonlocal score
+        score+=n
+        why.append(reason)
+    if age<=6: add(19,'under 6h')
+    elif age<=24: add(14,'under 24h')
+    elif age<=cfg['fresh_hours']: add(8,'recent')
+    else: flags.append('older post')
+    if skills: add(14,'skill match')
+    if amounts: add(18,'amount mentioned')
+    elif paid: add(10,'payment language')
+    else: flags.append('no pay evidence')
+    if urgent: add(13,'urgent language')
+    if re.search(r'\b(?:one[ -]off|fixed[ -]price|single task|quick fix|one[ -]time)\b',t):
+        add(7,'bounded scope')
+    if post['replies'] is not None:
+        if post['replies']<=2: add(4,'few replies')
+        if post['replies']>=10: score-=10; flags.append('busy thread')
+    host=post['url'].split('/')[2].split(':')[0]
+    marketplace=any(host==x or host.endswith('.'+x) for x in ['upwork.com','freelancer.com','fiverr.com','peopleperhour.com','contra.com'])
+    bounty=gh or bool(re.search(r'\bbount(?:y|ies)\b',t))
+    if bounty: flags.append('check bounty funding and acceptance')
+    if marketplace: flags.append('platform payout rules')
+    slow=bool(re.search(SLOW,t))
+    long=bool(re.search(LONG,t) or re.search(r'(?:per year|/yr|/year|[$£€]\s?\d{2,3}k\b)',t))
+    if slow: flags.append('slow payment terms')
+    if long: flags.append('longer engagement')
+    if post['kind']=='forum' and not post.get('detailed'): flags.append('preview only')
+    if post['secondary']: flags.append('check eligibility and onboarding')
+    if re.search(LOCAL,t): flags.append('location or language restricted')
+    rate=any(re.search(r'/|\bper\b',x,re.I) for x in amounts)
+    if rate: flags.append('rate may not be total')
+    single=amounts[0] if len(amounts)==1 else ''
+    value=re.sub(r'[^\d.]','',single.split('.')[0]) if single and not re.search(r'[-–]|\bto\b|\dk\b',single,re.I) else ''
+    small=bool(value and not rate and int(value)<50)
+    if small: flags.append('small amount')
+    if re.search(r'\b(?:crypto|usdt|usdc|token|bitcoin|wallet)\b',t):
+        flags.append('check payment method')
+    if amounts and not any(re.search(r'[1-9]',x) for x in amounts):
+        return None  # "$0" placeholders
+    if gh and (not amounts or small or 'check payment method' in flags):
+        return None  # Unfunded, token-paid and tiny repository bounties dominate otherwise
+    fast=bool(re.search(FAST,t))
+    timing='delayed or conditional' if slow or bounty or marketplace else ('fast terms mentioned' if fast else 'unknown')
+    if timing=='fast terms mentioned': add(10,'fast payment language')
+    secondary=(small or age>cfg['fresh_hours'] or slow or long or bounty or marketplace or post['secondary'] or 'check payment method' in flags or 'preview only' in flags and not paid)
+    lane='watch' if secondary else ('priority' if paid and score>=60 else 'review')
+    if score<cfg['min_score'] and not (post['board'] or gh):
+        return None
+    match=MONEY.search(content) or re.search(PAID,content,re.I)
+    excerpt=content[max(0,match.start()-80):match.end()+110] if match else content[:190]
+    return dict(id=post['id'],source=post['source'],url=post['url'],title=title,
+                published=post['published'],age_hours=round(max(age,0),1),replies=post['replies'],
+                lane=lane,score=min(100,score),skills=skills,category=post.get('category'),amount_mentions=amounts,
+                timing=timing,signals=why,checks=flags,evidence=excerpt,text=body[:1800])
+
+def fingerprint(post):
+    # Do not collapse unrelated short titles or different comments with similar headings.
+    text=' '.join((post['text'] or post['title']).casefold().split())
+    if len(text)<85:
+        return post['id']
+    return hashlib.sha256(text.encode()).hexdigest()
