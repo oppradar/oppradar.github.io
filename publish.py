@@ -71,7 +71,7 @@ def public(items,cfg):
             seen[key]=seen.get(key,0)+1
             if seen[key]>per_repo:
                 continue
-        excerpt=p['evidence']
+        excerpt=re.sub(r'\s*\(budget:.*$','',p['evidence'],flags=re.I|re.S) or p['evidence']  # the budget pill shows it
         whole=p['title']+' '+p['text']
         if not (whole.startswith(excerpt) or p['text'].startswith(excerpt)) and ' ' in excerpt:
             excerpt='…'+excerpt.split(' ',1)[1]  # the excerpt was cut from the middle of the post
