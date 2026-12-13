@@ -65,8 +65,8 @@ footer{margin-top:40px;padding-top:18px;border-top:1px solid var(--line);font-si
 <div id="list"></div>
 <button id="more" hidden>Show more</button>
 <footer>
- <p><b>Who this is for.</b> AI and automation agencies and freelancers looking for clients. Every listing is a business or person asking for something to be built or automated: chatbots and voice agents, n8n, Make or Zapier workflows, CRM and GoHighLevel setups, AI agents, scrapers and document processing.</p>
- <p><b>How it works.</b> Python scripts on a free scheduled runner read public sources every 15 minutes: Freelancer.com's public skill feeds, the Make, n8n, Bubble and UiPath hire boards, and Mastodon hashtags. They keep requests that mention automation or AI work, drop manual services and job adverts, and publish this static page. No AI models, accounts, tracking or cookies. Reddit, LinkedIn, X and Facebook groups need a login, so they are not covered.</p>
+ <p><b>Who this is for.</b> AI, automation and web agencies looking for clients. Every listing is a business or person in the US, UK, Canada, Australia, New Zealand or Ireland asking for something to be built or automated: websites, AI receptionists and chatbots, n8n, Make or Zapier workflows, CRM and GoHighLevel setups, AI agents, scrapers and document processing.</p>
+ <p><b>How it works.</b> Python scripts on a free scheduled runner read public sources every 15 minutes: Freelancer.com's public API (clients in those six countries only), Bluesky, the Make, n8n, Bubble and UiPath hire boards, and Mastodon hashtags. They keep requests that mention automation or AI work, drop manual services and job adverts, and publish this static page. No AI models, accounts, tracking or cookies. Reddit is being added through its official API. X needs a paid API, and LinkedIn and Facebook groups allow no automated access.</p>
  <p><b>Check before you pitch.</b> Listings are collected automatically and are not vetted. Budgets are figures found in the post, not verified; the small-job filter uses a rough currency conversion. Marketplace posts mean bidding against others and platform fees; direct requests come from community boards. Open the original post to confirm the brief and whether it is still open. Never pay to access a lead or share account access.</p>
  <p>"Best leads" ranks by recency, how clearly the post asks for automation, stated budget, urgency, scope and how few replies it has. Each link goes to the original post.</p>
 </footer>
@@ -75,7 +75,7 @@ footer{margin-top:40px;padding-top:18px;border-top:1px solid var(--line);font-si
 const data=/*PAYLOAD*/;
 const $=id=>document.getElementById(id),m=data.meta,now=Date.now();
 const H=3600e3,WINDOWS=[[24,'Last 24 hours'],[72,'Last 3 days'],[168,'Last 7 days'],[m.window_days*24,'Last '+m.window_days+' days']];
-const CATS=['Chatbots & voice agents','Workflow automation','CRM & sales','AI agents & integrations','Lead gen & scraping','Documents & data'];
+const CATS=['Websites','Chatbots & voice agents','Workflow automation','CRM & sales','AI agents & integrations','Lead gen & scraping','Documents & data'];
 const FLAGS=['serious','budget','direct'];
 const state={q:'',win:m.window_days*24,sort:'new',cat:'',serious:m.min_budget>0,budget:false,direct:false,shown:40};
 function el(parent,tag,text,cls){const e=document.createElement(tag);if(text)e.textContent=text;if(cls)e.className=cls;parent.appendChild(e);return e}
@@ -112,7 +112,7 @@ function match(p){
  return true}
 function card(p){
  const a=el($('list'),'article',''),meta=el(a,'div','','meta');
- el(meta,'span',p.source+' · '+ago(p.published)+(p.replies==null?'':' · '+p.replies+(p.replies===1?' reply':' replies')));
+ el(meta,'span',p.source+' · '+ago(p.published)+(p.replies==null?'':' · '+p.replies+(p.marketplace?(p.replies===1?' bid':' bids'):(p.replies===1?' reply':' replies'))));
  el(meta,'span',p.categories.join(' · '));
  const h=el(a,'h2',''),link=el(h,'a',p.title);
  if(/^https:\/\//.test(p.url)){link.href=p.url;link.target='_blank';link.rel='noopener noreferrer nofollow'}
