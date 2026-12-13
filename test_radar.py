@@ -176,6 +176,11 @@ class Workflow(unittest.TestCase):
         self.db.execute("update posts set stage='dismissed'")
         radar.ingest(self.db,[row()],None,NOW,CFG)
         self.assertFalse(radar.ranked(self.db,CFG,NOW))
+    def test_disabled_source_hidden(self):
+        radar.ingest(self.db,[row()],None,NOW,CFG)
+        self.assertEqual(len(radar.ranked(self.db,CFG,NOW)),1)
+        cfg=dict(CFG,sources=CFG['sources']+[dict(name='X',kind='rss',url='https://example.org/f',enabled=False)])
+        self.assertEqual(radar.ranked(self.db,cfg,NOW),[])
     def test_duplicate_text(self):
         a=row(row()['text']+' I have a monthly spreadsheet and four CSV files.')
         radar.ingest(self.db,[a,dict(a,url='https://example.org/2')],None,NOW,CFG)

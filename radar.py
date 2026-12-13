@@ -182,8 +182,11 @@ def inbox(db,folder,cfg,now):
 
 def ranked(db,cfg,now):
     records=[]
+    off={x['name'] for x in cfg['sources'] if not x.get('enabled',True)}
     for r in db.execute('SELECT * FROM posts WHERE published>=?',(now-cfg['watch_hours']*3600,)):
         p=json.loads(r['data'])
+        if p['source'] in off:
+            continue  # stored before its source was switched off
         item=assess(p,now,cfg)
         if item:
             item.update(stage=r['stage'],first_seen=iso(r['first_seen']))
