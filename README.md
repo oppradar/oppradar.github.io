@@ -38,7 +38,7 @@ Open the file in a browser. The page works offline because the listings are embe
 
 A post is kept only when it looks like someone wants to pay for work and it mentions an AI, automation, data or code skill. These are dropped: sellers advertising themselves, salaried or full-time roles, internships, unpaid or equity-only work, closed posts, risky requests (credential, exam or fake-review work), $0 placeholders, and GitHub bounties without a cash amount or paid in tokens. Mastodon hashtag posts must also mention freelance, contract, gig or similar. Each GitHub repository is capped at three listings so a single repository cannot flood the page.
 
-Sources: Make, n8n, Bubble, Streamlit and UiPath job boards, WordPress jobs, GitHub bounty labels, Mastodon #hiring, #fedihire and #freelance, Hacker News "Seeking freelancer" comments, and RemoWork's AI-training feed, shown in its own category. Bluesky's public search now needs a login, so it is turned off in settings.json. Edit settings.json to add or turn off sources. Only add public HTTPS feeds you are allowed to read.
+Sources: Freelancer.com's public skill feeds (AI, chatbots, LLMs, machine learning, n8n, Zapier, automation, Python, scraping, APIs, data and spreadsheets), Make, n8n, Bubble, Streamlit and UiPath job boards, WordPress jobs, GitHub bounty labels, Mastodon #hiring, #fedihire and #freelance, Hacker News "Seeking freelancer" comments, and RemoWork's AI-training feed, shown in its own category. Bluesky's public search now needs a login, so it is turned off in settings.json. Edit settings.json to add or turn off sources. Only add public HTTPS feeds you are allowed to read.
 
 ## Local sprint tool
 

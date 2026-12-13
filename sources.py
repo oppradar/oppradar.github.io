@@ -61,7 +61,7 @@ def jobs(cfg,now):
                 endpoint = 'https://public.api.bsky.app/xrpc/app.bsky.feed.searchPosts?' + url.urlencode(dict(
                     q=phrase,sort='latest',lang='en',since=since,limit=75))
             else:
-                endpoint = s['url']
+                endpoint = s['url'].replace('{q}',url.quote(phrase,safe=''))
             if not endpoint.startswith('https://'):
                 raise ValueError('Use HTTPS feed URLs only')
             yield s['name']+(' / '+phrase if phrase else ''),s,endpoint

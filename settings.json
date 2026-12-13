@@ -8,6 +8,7 @@
     {"name": "Bubble", "kind": "forum", "url": "https://forum.bubble.io/c/jobs-freelance/13.json", "minutes": 5},
     {"name": "Streamlit", "kind": "forum", "url": "https://discuss.streamlit.io/c/jobs/24.json", "minutes": 30, "buyer_board": true},
     {"name": "UiPath", "kind": "forum", "url": "https://forum.uipath.com/c/uipath-jobs/26.json", "minutes": 30, "buyer_board": true},
+    {"name": "Freelancer.com", "kind": "rss", "url": "https://www.freelancer.com/rss/job_{q}.xml", "minutes": 30, "buyer_board": true, "queries": ["artificial-intelligence", "ai-chatbot", "chatgpt", "large-language-models", "prompt-engineering", "machine-learning", "natural-language-processing", "computer-vision", "data-science", "n8n", "zapier", "automation", "python", "web-scraping", "api", "data-processing", "excel", "google-sheets", "software-development", "airtable"]},
     {"name": "GitHub", "kind": "github", "minutes": 10, "queries": ["label:\"💎 Bounty\"", "label:bounty"]},
     {"name": "Mastodon", "kind": "mastodon", "instance": "mastodon.social", "minutes": 15, "queries": ["hiring", "fedihire", "freelance"], "require": "freelanc\\w*|\\bcontract(?:or)?s?\\b|\\bgigs?\\b|one[ -]off|short[ -]term|paid task|fixed[ -]price|per project|\\bbounty\\b"},
     {"name": "Bluesky", "kind": "bluesky", "minutes": 5, "queries": ["\"happy to pay\"", "\"looking to hire\"", "\"need someone to\"", "\"paid gig\"", "\"will pay someone\"", "\"looking for a freelancer\""], "enabled": false},

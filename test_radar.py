@@ -92,6 +92,9 @@ class Readers(unittest.TestCase):
         self.assertEqual([r['title'] for r in rows],['Hiring an n8n expert'])
         jobs=list(sources.jobs(dict(CFG,sources=[dict(kind='mastodon',name='M',queries=['#fedihire'])]),NOW))
         self.assertEqual(jobs[0][2],'https://mastodon.social/api/v1/timelines/tag/fedihire?limit=40')
+    def test_feed_template(self):
+        jobs=list(sources.jobs(dict(CFG,sources=[dict(kind='rss',name='F',url='https://example.org/job_{q}.xml',queries=['machine-learning'])]),NOW))
+        self.assertEqual((jobs[0][0],jobs[0][2]),('F / machine-learning','https://example.org/job_machine-learning.xml'))
     def test_github_token_only_to_github(self):
         seen=[]
         class Fake:
