@@ -1,6 +1,6 @@
 # Radar by Switchyard
 
-[Radar](https://oppradar.github.io/) is Switchyard's free, live feed of client requests for AI, automation and web agencies. It targets the UK, US, Canada, Australia, New Zealand and Ireland. The collector uses the Python standard library. No model calls, AI credits, sign-in, tracking scripts or client submissions.
+[Radar](https://oppradar.github.io/) is Switchyard's free, live feed of client requests for AI, automation and web agencies. It targets the UK, US, Canada, Australia, New Zealand and Ireland. The collector uses the Python standard library. A small open model runs on the GitHub Actions runner only to write a one-line summary of each lead. Nothing else uses a model: categories, flags, budgets, ranking, filtering and the template opener stay rule-based. No AI credits, sign-in, tracking scripts or client submissions.
 
 ## Public site
 
@@ -8,6 +8,7 @@
 - Branding: `assets/switchyard.png` (wordmark), `switchyard-light.png` (for dark surfaces), and `icon-64.png` / `icon-180.png` (the S mark for tabs and home screens) are derived from the original Switchyard artwork. The original files are kept outside the repository.
 - Recommended puts high-ticket leads first, then mixes sources and service types. Newest first is chronological. Direct, Marketplaces and Tenders have separate views. Category chips, market, search and filters are shareable in the URL.
 - **Pipeline:** visitors can save leads and move them through Saved, Contacted, Won or "Not for me", add private notes and export a CSV. Everything stays in the browser's local storage (`radar.pipeline`, with `radar.saved` kept for older pages). Saved leads keep a short snapshot, so they stay in the pipeline after they leave the feed.
+- **One-line summary:** under the title, a plain sentence of what the post asks for, when the runner was able to write one. Nothing is shown when it could not. It is not a category, a flag or a quote.
 - **Lead panel:** each lead opens in a side panel with the brief, cautions, a template opener built from the lead's category and tools (plain text, no AI) and the visitor's optional agency details (`radar.agency`). J and K step through leads.
 - **New since your last visit:** leads published after the previous visit get a "New" label and a filter. Reloads within 30 minutes keep the same baseline.
 - **Keyboard:** `/` search, `J`/`K` next and previous, `Enter` open, `S` save, `X` not for me, `V` view original, `P` pipeline, `?` shortcuts.
@@ -19,7 +20,7 @@
 
 Enable GitHub Pages with GitHub Actions as the source. Run Update feed once on main. For a custom domain set the SITE_URL repository variable. Keep local inputs, private notes and the SQLite database out of Git.
 
-Update feed runs on production changes and targets minutes 06, 21, 36 and 51 UTC. It tests the code, restores the SQLite cache, checks due sources and publishes the static site. Collection honours per-source cooldowns and server retry instructions. A fully failed scan leaves the last successful deployment intact. Check the Actions log for failed queries. A lost cache rebuilds from available results.
+Update feed runs on production changes and targets minutes 06, 21, 36 and 51 UTC. It tests the code, restores the SQLite cache, checks due sources and publishes the static site. After the site is built, the runner writes a one-line summary for each new lead with Qwen2.5-1.5B-Instruct (Apache-2.0) through llama.cpp. The model file is cached between runs, and each lead is summarised once. If the download or the model fails or runs out of time, that step logs the error and the site still publishes, with no summary on the leads it could not finish. Collection honours per-source cooldowns and server retry instructions. A fully failed scan leaves the last successful deployment intact. Check the Actions log for failed queries. A lost cache rebuilds from available results.
 
 On oppradar/oppradar.github.io, Feed watchdog also checks for missed runs. The radar-interval environment has a 15-minute wait timer and no secrets. Each job waits before it gets a runner, checks the age of recent builds, dispatches a missing update and queues one successor. A shared concurrency group serialises the checks. The watchdog does not check out code. To start it manually, run Feed watchdog on main. To pause both mechanisms, disable both workflows and cancel pending runs. The timer guard stops a chain if a job starts too early.
 

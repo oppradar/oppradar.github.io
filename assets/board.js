@@ -63,7 +63,7 @@ let pipe=store.get('radar.pipeline',{});
 if(typeof pipe!=='object'||!pipe||Array.isArray(pipe))pipe={};
 for(const id of store.get('radar.saved',[]))if(!pipe[id])pipe[id]={stage:'saved',at:Date.now()};
 let byId=new Map();
-function snap(p){return {title:p.title,url:p.url,source:p.source,amounts:p.amounts.slice(0,1),countries:p.countries,published:p.published,categories:p.categories,marketplace:p.marketplace,deadline:p.deadline||null}}
+function snap(p){return {title:p.title,url:p.url,source:p.source,amounts:p.amounts.slice(0,1),countries:p.countries,published:p.published,categories:p.categories,marketplace:p.marketplace,deadline:p.deadline||null,summary:p.summary||''}}
 function persist(){
   store.set('radar.pipeline',pipe);
   store.set('radar.saved',Object.keys(pipe).filter(id=>pipe[id].stage!=='passed'));
@@ -193,7 +193,9 @@ function card(p,i){
   const copy=el('div','copy'),title=el('h2');
   title.append(button(cleanTitle(p.title),()=>detail(p),'open'));
   const snippet=el('p','snippet',plain(p.excerpt).slice(0,190));
-  copy.append(meta(p),title,snippet,tags(p));
+  copy.append(meta(p),title);
+  if(p.summary)copy.append(el('p','summary',p.summary));
+  copy.append(snippet,tags(p));
   const acts=el('div','acts');
   acts.append(saveButton(p),button('',e=>{e.stopPropagation();setStage(p,stageOf(p)==='passed'?'':'passed');render()},'quick','hide'));
   acts.lastChild.title=acts.lastChild.ariaLabel='Not for me · '+p.title;
@@ -297,7 +299,9 @@ function detail(p,keep=false){
     try{await navigator.clipboard.writeText(url);toast(p.posted?'Link copied':'Original link copied')}catch{window.prompt('Copy the link',url)}
   },'ghost square','share'),saveButton(p,true),view);
   actions.children[0].title=actions.children[0].ariaLabel='Share or copy link';
-  wrap.append(head,h,cost,stages,brief,tg);
+  wrap.append(head,h);
+  if(p.summary)wrap.append(el('p','summary',p.summary));
+  wrap.append(cost,stages,brief,tg);
   if(warn.childElementCount)wrap.append(warn);
   // Formal tenders have their own submission routes.
   if(!p.deadline)wrap.append(draft);
@@ -402,7 +406,7 @@ function base(p,ignore=''){
   if(ignore!=='fresh'&&state.fresh&&!isNew(p))return false;
   const words=state.q.toLowerCase().trim().split(/\s+/).filter(Boolean);
   if(!words.length)return true;
-  const text=[p.title,p.excerpt,p.source,...p.tools,...p.categories,...p.countries,...p.badges,p.posted?.ref||''].join(' ').toLowerCase();
+  const text=[p.title,p.summary||'',p.excerpt,p.source,...p.tools,...p.categories,...p.countries,...p.badges,p.posted?.ref||''].join(' ').toLowerCase();
   return words.every(w=>text.includes(w));
 }
 // A fixed budget whose top figure is under the threshold. Hourly rates and unknown budgets are never small.
@@ -533,6 +537,7 @@ function pipeCard(e){
   info.append(el('span','','Updated '+ago(new Date(e.at).toISOString())));
   const h=el('h2');h.append(e.p?button(cleanTitle(s.title),()=>detail(e.p),'open'):link(cleanTitle(s.title),s.url,'open'));
   copy.append(info,h);
+  if(s.summary)copy.append(el('p','summary',s.summary));
   if(e.note)copy.append(el('p','snippet note',e.note));
   const right=el('div','pipeSide'),sel=el('select');sel.ariaLabel='Stage';
   for(const [k,[label]] of Object.entries(STAGES))sel.add(new Option(label,k,false,k===e.stage));

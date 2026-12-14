@@ -4,7 +4,9 @@ on:
   schedule:
     - cron: "6,21,36,51 * * * *"   # every 15 minutes; GitHub may start scheduled runs late
   push:
-    branches: [main]
+    # cursor/lead-summaries-6991 is a one-off so this branch can run the job
+    # without publishing. Remove it once that run has started.
+    branches: [main, cursor/lead-summaries-6991]
     paths:
       - '*.py'
       - 'site.html'
@@ -19,26 +21,35 @@ permissions:
   pages: write
   id-token: write
 
+# A branch run uses its own group so a preview cannot queue behind, or block, the live feed.
 concurrency:
-  group: radar
+  group: ${{ github.ref == 'refs/heads/main' && 'radar' || 'radar-preview' }}
   cancel-in-progress: false
 
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
-    environment:
-      name: github-pages
-      url: ${{ steps.deploy.outputs.page_url || steps.deploy_retry.outputs.page_url }}
+    # Collection is about 4 minutes. Summaries add at most a few minutes, and only for new leads.
+    timeout-minutes: 16
     steps:
       - uses: actions/checkout@v4
 
       # The SQLite store keeps listings and per-source cooldowns between runs.
       # A fresh key each run with a prefix restore always loads the latest copy.
+      # Other branches may read that copy, but they save under a different prefix
+      # so a preview cannot replace the database the live site restores.
       - uses: actions/cache@v4
+        if: github.ref == 'refs/heads/main'
         with:
           path: data/radar.sqlite
           key: radar-db-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: radar-db-
+
+      - uses: actions/cache@v4
+        if: github.ref != 'refs/heads/main'
+        with:
+          path: data/radar.sqlite
+          key: preview-db-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: radar-db-
 
       - name: Run tests
@@ -54,10 +65,78 @@ jobs:
           RADAR_REDDIT_USER_AGENT: ${{ vars.RADAR_REDDIT_USER_AGENT }}
         run: python3 -u radar.py site --data data --out public
 
+      # Static key: the binary and the model download only happen on a cache miss.
+      - uses: actions/cache@v4
+        id: llm_assets
+        with:
+          path: llm
+          key: llm-b13265-qwen2.5-1.5b-instruct-q4km-v1
+
+      - name: Fetch llama.cpp and the summary model
+        if: steps.llm_assets.outputs.cache-hit != 'true'
+        continue-on-error: true
+        timeout-minutes: 5
+        run: |
+          set -euo pipefail
+          rm -rf llm
+          mkdir -p llm
+          # A failed download must not be cached as a hit on the next run.
+          trap 'status=$?; rm -rf llm; exit $status' ERR
+          curl -fL --retry 3 --retry-delay 2 -o /tmp/llama.tgz \
+            https://github.com/ggml-org/llama.cpp/releases/download/b13265/llama-b13265-bin-ubuntu-x64.tar.gz
+          echo "4f9b8602ff3e388a55da269b6da738ab7f4a9c22c981bdaa577e2c8e0fcced3d  /tmp/llama.tgz" | sha256sum -c -
+          tar xzf /tmp/llama.tgz -C llm
+          curl -fL --retry 3 --retry-delay 2 -o llm/model.gguf \
+            https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct-GGUF/resolve/main/qwen2.5-1.5b-instruct-q4_k_m.gguf
+          echo "6a1a2eb6d15622bf3c96857206351ba97e1af16c30d7a74ee38970e434e9407e  llm/model.gguf" | sha256sum -c -
+          chmod +x llm/llama-b13265/llama-server
+          test -x llm/llama-b13265/llama-server
+
+      - uses: actions/cache@v4
+        with:
+          path: data/summary_cache.json
+          key: summary-cache-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: summary-cache-
+
+      - name: Check that a missing model does not fail the build
+        continue-on-error: true
+        timeout-minutes: 1
+        run: python3 summaries.py --fail-open-check
+
+      # The model only writes a one-line summary. A failure here still publishes the site.
+      - name: Write one-line summaries
+        continue-on-error: true
+        timeout-minutes: 5
+        env:
+          LLAMA_SERVER: llm/llama-b13265/llama-server
+          LLM_MODEL: llm/model.gguf
+          SUMMARY_CACHE: data/summary_cache.json
+          LLAMA_LOG: data/llama-server.log
+        run: python3 -u summaries.py --data data --out public
+
+      - uses: actions/upload-artifact@v4
+        if: github.ref != 'refs/heads/main' && hashFiles('data/summary_report.json') != ''
+        with:
+          name: summary-report
+          path: data/summary_report.json
+          retention-days: 5
+
+      # Publishing is limited to main. A branch run builds the feed and can write
+      # summaries, but it does not upload a Pages artifact.
       - uses: actions/upload-pages-artifact@v3
+        if: github.ref == 'refs/heads/main'
         with:
           path: public
 
+  deploy:
+    needs: build
+    if: github.ref == 'refs/heads/main' && github.repository == 'oppradar/oppradar.github.io'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url || steps.deploy_retry.outputs.page_url }}
+    steps:
       # An upload can finish before the Pages service sees the artifact.
       - name: Wait for the Pages artifact to become visible
         env:
