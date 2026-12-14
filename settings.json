@@ -73,7 +73,8 @@
     "tagline": "Clients hiring web, AI and automation agencies right now.",
     "max_items": 600,
     "per_repo": 3,
-    "min_budget_usd": 250
+    "min_budget_usd": 250,
+    "summaries": true
   },
   "post": {"form": "", "relay": ""}
 }

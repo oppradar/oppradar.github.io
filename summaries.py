@@ -26,32 +26,38 @@ import rank
 ROOT = Path(__file__).resolve().parent
 
 # Qwen2.5-1.5B-Instruct Q4_K_M. Apache-2.0. Pinned llama.cpp build b13265.
-PROMPT_VER = "s2"
+PROMPT_VER = "v2"
 MAX_NEW = 40                  # new leads inferred per run
 PER_LEAD_TIMEOUT = 25         # seconds for one completion
 WALL_BUDGET = 200             # seconds of inference, then stop and keep the site
 SERVER_START_TIMEOUT = 60
 SOURCE_CHARS = 1600
 MAX_WORDS = 24                # drop anything clearly over "about 20 words"
-MAX_CHARS = 180
+MAX_CHARS = 140
+FALLBACK_CHARS = 140
 PORT = 8099
 
 SYSTEM = (
-    "Summarise a client's project post for a list of leads. "
-    "Write one sentence of no more than 20 words saying what they want done. "
-    "Do not answer the client, offer help, or ask a question. "
-    "Say they or the client, never I, we or you. "
-    "Use only facts written in the post. Do not add money, dates, names or places. "
-    "Do not copy the title unchanged. Plain words. No emoji. "
-    "Output the sentence only."
+    "Name the deliverable in a short noun phrase. Put the deliverable first. "
+    "Add only specifics written in the post: platform, scope, and a budget if one is stated. "
+    "Do not start with They, I, or We. Do not say want, need, or looking for. "
+    "Do not answer the client. No marketing words. No emoji. "
+    "One line, at most 16 words. Output the phrase only."
 )
-EXAMPLE_USER = (
-    "Title: Cafe booking site\n\nPost:\n"
-    "I need a simple website so customers can book a table at my cafe."
+EXAMPLES = (
+    ("Title: Looking to hire a consultant\n\nPost:\n"
+     "Looking to hire a consultant to audit and clean up our data and workflows in Airtable.",
+     "Airtable audit and clean-up of data and workflows"),
+    ("Title: Revamp my Squarespace site\n\nPost:\n"
+     "Looking for someone to revamp my janky Squarespace site for the rock choir.",
+     "Squarespace site revamp for a rock choir"),
+    ("Title: E-commerce site for taxidermy displays\n\nPost:\n"
+     "Create a Shopify store to sell taxidermy plaques and displays. Budget $250 - $750.",
+     "Shopify store for taxidermy plaques and displays, $250–750"),
+    ("Title: Customer support chatbot\n\nPost:\n"
+     "I need an AI chatbot that answers customer support messages on our website.",
+     "AI chatbot for customer support messages"),
 )
-EXAMPLE_SUMMARY = "They want a simple website where customers can book a table."
-# If the model copies the example onto an unrelated post, drop the sentence.
-EXAMPLE_MARKS = ("book a table",)
 
 NUM = re.compile(r"\d[\d,]*(?:\.\d+)?")
 # Longer currency prefixes first so C$ is not read as $.
@@ -125,7 +131,7 @@ def has_emoji(text):
     return False
 
 
-def clean_summary(raw):
+def unwrap_summary(raw):
     if not isinstance(raw, str):
         return ""
     text = raw.strip()
@@ -138,6 +144,26 @@ def clean_summary(raw):
     return re.sub(r"\s+", " ", line).strip()
 
 
+def strip_opener(line):
+    line = re.sub(
+        r"^(?:(?:they|we|i)(?:'m|'re|\s+am|\s+are)?\s+)?"
+        r"(?:am\s+looking\s+for|are\s+looking\s+for|looking\s+for(?:\s+someone\s+to)?|"
+        r"looking\s+to(?:\s+hire)?|want|wants|need|needs|please)\s+(?:to\s+)?(?:(?:a|an|the)\s+)?",
+        "",
+        line or "",
+        flags=re.I,
+    ).strip()
+    line = re.sub(r"(?i)^help(?:ing)?(?:\s+with)?\s+", "", line).strip()
+    line = re.sub(r"(?i)^(?:my|some)\s+", "", line).strip()
+    if line[:1].isalpha() and line[:1].islower():
+        line = line[0].upper() + line[1:]
+    return line
+
+
+def clean_summary(raw):
+    return strip_opener(unwrap_summary(raw))
+
+
 def _plain(text):
     return " ".join(re.sub(r"[^a-z0-9]+", " ", (text or "").casefold()).split())
 
@@ -148,7 +174,7 @@ FRAME = {
     "a", "an", "the", "they", "them", "their", "to", "for", "of", "and", "or",
     "with", "on", "in", "into", "from", "at", "by", "as", "is", "are", "be",
     "want", "wants", "need", "needs", "needed", "help", "helps", "someone",
-    "somebody", "this", "that", "it", "its", "who",
+    "somebody", "this", "that", "it", "its", "who", "tender",
 }
 TENDER_SOURCES = {"contracts finder", "find a tender", "ted", "freetender"}
 
@@ -220,8 +246,20 @@ def is_tender(lead):
     return source in TENDER_SOURCES
 
 
-def tender_line(title):
-    """'They want <title>.' with reference codes and tender boilerplate removed."""
+def _clip(text, words=MAX_WORDS, chars=MAX_CHARS):
+    parts = (text or "").split()
+    if len(parts) > words:
+        text = " ".join(parts[:words])
+    text = text.strip()
+    if len(text) > chars:
+        cut = text[:chars - 1]
+        text = cut.rsplit(" ", 1)[0] if " " in cut else cut
+        text = text.rstrip(" ,;:-") + "…"
+    return text.strip()
+
+
+def tender_line(title, buyer=""):
+    """'Tender: <title>', or '<Buyer>: <title>' when a buyer name is supplied."""
     text = re.sub(r"[\U0001F000-\U0001FAFF\u2600-\u27BF]", " ", title or "")
     text = re.sub(r"\b[A-Z]{1,10}\d{2,}\b", " ", text)
     text = re.sub(r"\b\d{2,}[A-Z]{1,10}\b", " ", text)
@@ -231,29 +269,78 @@ def tender_line(title):
         " ",
         text,
     )
-    text = re.sub(r"\s+", " ", text).strip(" \t-–—:|/")
-    words = text.split()[:22]  # "They want" makes 24
-    thing = " ".join(words).strip(" .,;:-")
+    thing = re.sub(r"\s+", " ", text).strip(" \t-–—:|/")
     if not thing:
         return ""
-    return "They want %s." % thing
+    prefix = (buyer or "").strip() or "Tender"
+    return _clip("%s: %s" % (prefix, thing))
+
+
+def _emoji_char(ch):
+    code = ord(ch)
+    return (0x1F000 <= code <= 0x1FAFF or 0x2600 <= code <= 0x27BF
+            or 0x2300 <= code <= 0x23FF or 0x2B00 <= code <= 0x2BFF
+            or code in (0xFE0F, 0x200D) or 0x1F1E6 <= code <= 0x1F1FF)
+
+
+def _scrub(text):
+    text = text or ""
+    text = re.sub(r"(?i)\btender from\b[^.]*\.\s*see the notice\b[^.]*\.?", " ", text)
+    text = re.sub(r"(?i)\bsee the notice for eligibility and submission details\.?", " ", text)
+    text = re.sub(r"https?://\S+|www\.\S+", " ", text)
+    text = re.sub(r"(?:^|\s)#\w+", " ", text)
+    text = "".join(ch for ch in text if not _emoji_char(ch))
+    text = re.sub(
+        r"(?i)^(?:hi all|hello all|hello|hi there|hey there|hey everyone|hi everyone|hi folks|hey folks|dear all|good morning|good afternoon)\b[,!.\s]*",
+        "",
+        text.strip(),
+    )
+    return re.sub(r"\s+", " ", text).strip(" -–—")
+
+
+def fallback_summary(title, body):
+    """First useful sentence of the post, or the title, cut to about 140 characters."""
+    text = _scrub(body)
+    chosen = ""
+    for sentence in re.split(r"(?<=[.!?])\s+", text):
+        if len(re.findall(r"[A-Za-z]", sentence)) >= 12:
+            chosen = sentence.strip()
+            break
+    if not chosen:
+        chosen = _scrub(title) or (title or "Project").strip() or "Project"
+    chosen = strip_opener(chosen)
+    chosen = re.sub(r"(?i)^(?:my|some)\s+", "", chosen or "").strip()
+    if not chosen or re.match(r"(?i)^(trying|working|just|so|well|hey|hi|hello)\b", chosen):
+        chosen = strip_opener(_scrub(title)) or (title or "Project").strip() or "Project"
+    if len(chosen) <= FALLBACK_CHARS:
+        return chosen
+    cut = chosen[:FALLBACK_CHARS - 1]
+    cut = cut.rsplit(" ", 1)[0] if " " in cut else cut
+    return cut.rstrip(" ,;:-") + "…"
 
 
 def settle(lead):
     """A summary that does not need the model, or None when the model should write it."""
     title = lead.get("title") or ""
     text = lead.get("text") or ""
-    if role_blocked(lead.get("kind") or "", title, text):
-        return "", "role"
     if is_tender(lead):
-        return accept(tender_line(title), title, text)
+        line = tender_line(title, lead.get("buyer") or "")
+        return (line or fallback_summary(title, text)), ("tender" if line else "fallback")
+    if role_blocked(lead.get("kind") or "", title, text):
+        return fallback_summary(title, text), "fallback"
     return None
 
 
 def accept(summary, title, source):
     """Return (sentence, '') to show, or ('', reason) to show nothing."""
-    line = clean_summary(summary)
+    plain = unwrap_summary(summary)
+    if _plain(plain) and _plain(plain) == _plain(title):
+        return "", "repeats the title"
+    line = strip_opener(plain)
     if not line or not re.search(r"[A-Za-z]", line):
+        return "", "empty"
+    if not any(word not in FRAME and stem(word) not in FRAME and not word.isdigit()
+               for word in content_words(line)):
         return "", "empty"
     if has_emoji(line):
         return "", "emoji"
@@ -263,11 +350,6 @@ def accept(summary, title, source):
         return "", "too long"
     if _plain(line) == _plain(title):
         return "", "repeats the title"
-    folded = line.casefold()
-    src_fold = ((title or "") + "\n" + (source or "")).casefold()
-    for mark in EXAMPLE_MARKS:
-        if mark in folded and mark not in src_fold:
-            return "", "not from the post"
     blob = (title or "") + "\n" + (source or "")
     for match in NUM.finditer(line):
         token = canon(match.group())
@@ -305,20 +387,34 @@ def save_cache(path, leads):
 
 
 def cached(entry):
-    return isinstance(entry, dict) and entry.get("v") == PROMPT_VER and "summary" in entry
+    """A finished attempt. An unfinished fallback is shown but tried again next run."""
+    if not (isinstance(entry, dict) and entry.get("v") == PROMPT_VER and "summary" in entry):
+        return False
+    return entry.get("done", True)
 
 
-def _remember(cache, stats, rows, lead, shown, reason, seconds):
-    cache[lead["id"]] = dict(v=PROMPT_VER, summary=shown, reason=reason, at=int(time.time()))
+def visible(entry):
+    if isinstance(entry, dict) and entry.get("v") == PROMPT_VER and (entry.get("summary") or "").strip():
+        return entry["summary"].strip()
+    return ""
+
+
+def _remember(cache, stats, rows, lead, shown, reason, seconds, done=True):
+    shown = (shown or "").strip() or fallback_summary(lead.get("title") or "", lead.get("text") or "")
+    cache[lead["id"]] = dict(v=PROMPT_VER, summary=shown, reason=reason, done=done, at=int(time.time()))
     stats["new"] += 1
-    if shown:
+    if reason == "fallback":
+        stats["fallback"] = stats.get("fallback", 0) + 1
+        print("summary %s fallback %.2fs %s" % (lead["id"], seconds, shown), flush=True)
+    elif reason == "tender":
+        stats["kept"] += 1
+        print("summary %s tender %.2fs %s" % (lead["id"], seconds, shown), flush=True)
+    else:
         stats["kept"] += 1
         print("summary %s kept %.2fs %s" % (lead["id"], seconds, shown), flush=True)
-    else:
-        stats["dropped"] += 1
-        print("summary %s dropped %.2fs %s" % (lead["id"], seconds, reason), flush=True)
     rows.append(dict(id=lead["id"], title=lead.get("title") or "", post=(lead.get("text") or "")[:500],
-                     summary=shown, dropped=reason, seconds=seconds))
+                     summary=shown, dropped="" if reason in ("", "model", "tender") else reason, seconds=seconds,
+                     via=reason or "model"))
 
 
 def fill(leads, cache, infer, max_new=MAX_NEW, wall=WALL_BUDGET):
@@ -342,24 +438,39 @@ def fill(leads, cache, infer, max_new=MAX_NEW, wall=WALL_BUDGET):
             continue
         _remember(cache, stats, rows, lead, settled[0], settled[1], 0.0)
     todo = model_queue[:max_new]
-    stats["pending"] = max(0, len(model_queue) - len(todo))
+    rest = model_queue[max_new:]
+    stats["pending"] = len(rest)
+    for lead in rest:
+        _remember(cache, stats, rows, lead, fallback_summary(lead.get("title") or "", lead.get("text") or ""),
+                  "fallback", 0.0, done=False)
     if infer is None:
+        for lead in todo:
+            _remember(cache, stats, rows, lead, fallback_summary(lead.get("title") or "", lead.get("text") or ""),
+                      "fallback", 0.0, done=False)
         return cache, stats, rows
     started = time.monotonic()
     for lead in todo:
         if wall is not None and time.monotonic() - started > wall:
             print("Summaries stopped: time budget reached", flush=True)
-            break
+            _remember(cache, stats, rows, lead, fallback_summary(lead.get("title") or "", lead.get("text") or ""),
+                      "fallback", 0.0, done=False)
+            continue
         t0 = time.perf_counter()
         try:
             raw = infer(lead)
         except Exception as err:
             stats["failed"] += 1
             print("summary %s failed: %s" % (lead["id"], err), flush=True)
+            _remember(cache, stats, rows, lead, fallback_summary(lead.get("title") or "", lead.get("text") or ""),
+                      "fallback", 0.0, done=False)
             continue
         seconds = round(time.perf_counter() - t0, 2)
         shown, reason = accept(raw, lead.get("title") or "", lead.get("text") or "")
-        _remember(cache, stats, rows, lead, shown, reason, seconds)
+        if shown:
+            _remember(cache, stats, rows, lead, shown, "model", seconds)
+        else:
+            _remember(cache, stats, rows, lead, fallback_summary(lead.get("title") or "", lead.get("text") or ""),
+                      "fallback", seconds)
     return cache, stats, rows
 
 
@@ -376,7 +487,7 @@ def apply_cache(feed, cache):
     shown = 0
     for item in feed.get("items") or []:
         entry = cache.get(item.get("id"))
-        summary = entry.get("summary") if cached(entry) else ""
+        summary = visible(entry)
         if summary:
             item["summary"] = summary
             shown += 1
@@ -455,13 +566,13 @@ def stop_server(proc):
 def make_infer(port):
     def infer(lead):
         user = "Title: %s\n\nPost:\n%s" % (lead.get("title") or "", lead.get("text") or "")
+        messages = [{"role": "system", "content": SYSTEM}]
+        for sample, answer in EXAMPLES:
+            messages.append({"role": "user", "content": sample})
+            messages.append({"role": "assistant", "content": answer})
+        messages.append({"role": "user", "content": user})
         body = {
-            "messages": [
-                {"role": "system", "content": SYSTEM},
-                {"role": "user", "content": EXAMPLE_USER},
-                {"role": "assistant", "content": EXAMPLE_SUMMARY},
-                {"role": "user", "content": user},
-            ],
+            "messages": messages,
             "temperature": 0,
             "top_k": 1,
             "max_tokens": 48,
@@ -554,15 +665,28 @@ def write_outputs(out_dir, cache, feed):
     return shown
 
 
+def summaries_enabled(path):
+    """site.summaries in settings.json. Missing file or key leaves summaries on."""
+    try:
+        cfg = json.loads(Path(path).read_text(encoding="utf8"))
+    except Exception:
+        return True
+    return (cfg.get("site") or {}).get("summaries", True) is not False
+
+
 def run(argv):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--data", type=Path, default=ROOT / "data")
     parser.add_argument("--out", type=Path, default=ROOT / "public")
+    parser.add_argument("--config", type=Path, default=ROOT / "settings.json")
     parser.add_argument("--max", type=int, default=MAX_NEW, help="new leads this run, never above MAX_NEW")
     parser.add_argument("--server", default=os.environ.get("LLAMA_SERVER", "llama-server"))
     parser.add_argument("--model", default=os.environ.get("LLM_MODEL", str(ROOT / "llm" / "model.gguf")))
     parser.add_argument("--port", type=int, default=int(os.environ.get("LLAMA_PORT", PORT)))
     args = parser.parse_args(argv)
+    if not summaries_enabled(args.config):
+        print("Summaries off (site.summaries is false).", flush=True)
+        return 0
     max_new = MAX_NEW if args.max < 1 else min(args.max, MAX_NEW)
     cache_path = Path(os.environ.get("SUMMARY_CACHE") or (args.data / "summary_cache.json"))
     cache = load_cache(cache_path)
@@ -612,7 +736,7 @@ def run(argv):
 
 
 def fail_open_check():
-    """A missing model must leave the page unchanged and exit 0."""
+    """A missing model still exits 0 and leaves every lead with a fallback line."""
     import tempfile
     tmp = Path(tempfile.mkdtemp(prefix="radar-summary-"))
     data, out = tmp / "data", tmp / "public"
@@ -626,10 +750,11 @@ def fail_open_check():
                 "--model", "/no/such/model.gguf"])
     page = (out / "index.html").read_text(encoding="utf8")
     got = json.loads((out / "feed.json").read_text(encoding="utf8"))
-    if code != 0 or "summary" in got["items"][0] or page.count("</script>") != 1:
+    summary = (got["items"][0].get("summary") or "").strip()
+    if code != 0 or not summary or page.count("</script>") != 1 or "<script>alert" in page:
         print("fail-open check failed", flush=True)
         return 1
-    print("fail-open check: missing model left the site unchanged and exited 0", flush=True)
+    print("fail-open check: missing model exited 0 with a fallback summary", flush=True)
     return 0
 
 
