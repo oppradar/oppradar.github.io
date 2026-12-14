@@ -435,8 +435,7 @@ form{grid-template-columns:1fr}
 @media(max-width:355px){.logo{height:17px}.bar .views button{font-size:.78rem;padding-inline:6px}#pipeN{display:none}}
 
 /* Headline */
-h1 em{font-style:normal;color:#bb3a01;padding-right:.04em}
-.dark h1 em{color:#ff865b}
+h1 em{font-style:normal;color:var(--orange);padding-right:.04em}
 
 /* Projects posted on Switchyard */
 .outline{font-weight:650;font-size:.9rem;color:var(--accent);border:1.5px solid currentColor;border-radius:999px;padding:6px 14px;transition:background .2s}
