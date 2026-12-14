@@ -468,3 +468,6 @@ article.lead.posted{border-color:#f6b48f;background:linear-gradient(100deg,var(-
 #contents .steps b{color:var(--ink)}
 #contents .postForm{text-decoration:none}
 @media(max-width:650px){#postBtn{display:none}.band{flex-direction:column;align-items:stretch;padding:24px 22px}.band .primary{justify-content:center}}
+
+.count{font-size:.86rem;color:var(--soft);margin:4px 0 10px}
+.chip.ht{border-color:color-mix(in srgb,currentColor 45%,transparent);font-weight:640}

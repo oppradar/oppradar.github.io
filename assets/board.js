@@ -121,6 +121,7 @@ const categories={
   'Documents & data':['data','Documents & data']
 };
 const section=p=>p.categories[0]||'';
+const HT='High ticket';  // every lead with a budget of about $1,000 or more, across all sections
 function mainCategory(p){
   return categories[section(p)]||['leads',section(p)||'Project'];
 }
@@ -371,7 +372,7 @@ $('#about').onclick=$('#aboutFooter').onclick=()=>{
 // ---------- State, filters and URL ----------
 const defaults={q:'',cat:'',lane:'all',sort:'mix',source:'',region:'',type:'',h:'336',budget:'',local:'',all:'',fresh:'',hidden:'',view:'',st:'saved'};
 const state={...defaults};
-let size=15;
+let size=30;
 function reset(){Object.assign(state,defaults);change()}
 $('#filters').onclick=()=>{
   const f=$('#filterForm').content.querySelector('form').cloneNode(true);
@@ -395,7 +396,7 @@ function base(p,ignore=''){
   if(stageOf(p)==='passed'&&!state.hidden)return false;
   if(Date.now()-Date.parse(p.published)>Number(state.h)*3600000)return false;
   if(state.source&&state.source!==p.source)return false;
-  if(ignore!=='cat'&&state.cat&&section(p)!==state.cat)return false;
+  if(ignore!=='cat'&&state.cat&&(state.cat===HT?!p.high_ticket:section(p)!==state.cat))return false;
   if(ignore!=='region'&&state.region&&!(state.region==='unknown'?!p.countries.length:p.countries.includes(state.region)))return false;
   if(state.type&&type(p)!==state.type||state.budget&&!p.amounts.length||state.local&&!p.badges.includes('Small business'))return false;
   if(!state.all&&type(p)==='fixed'&&p.budget_usd!=null&&p.budget_usd<data.meta.min_budget)return false;
@@ -452,6 +453,8 @@ function renderCats(){
     b.append(icon(ic),el('span','',label),el('b','',n));b.setAttribute('aria-pressed',state.cat===key);return b;
   };
   const chips=[mk('', 'All work','grid',pool.length)];
+  const big=pool.filter(p=>p.high_ticket).length;
+  if(big||state.cat===HT){const b=mk(HT,'High ticket $1k+','bolt',big);b.classList.add('ht');chips.push(b)}
   for(const c of catList())if(counts[c]||state.cat===c)chips.push(mk(c,categories[c]?.[1]||c,categories[c]?.[0]||'search',counts[c]||0));
   nav.replaceChildren(...chips);
 }
@@ -616,7 +619,7 @@ function ticker(){
 
 // ---------- URL state ----------
 function change(){
-  size=15;animate=true;
+  size=30;animate=true;
   $('#q').value=state.q;
   for(const [k,id,label] of [['region','#region','#selectedRegion'],['sort','#sort','#selectedSort']]){
     $(id).value=state[k];$(label).textContent=$(id).selectedOptions[0]?.text||state[k];
@@ -645,7 +648,7 @@ function init(){
   if(![...$('#sort').options].some(o=>o.value===state.sort))state.sort='mix';
   if(![...$('#region').options].some(o=>o.value===state.region))state.region='';
   if(![6,24,72,168,336].includes(+state.h))state.h='336';
-  if(state.cat&&!catList().includes(state.cat))state.cat='';
+  if(state.cat&&state.cat!==HT&&!catList().includes(state.cat))state.cat='';
   change();freshness();ticker();
   if(asked==='post')postProject();
   else if(asked==='privacy')privacy();

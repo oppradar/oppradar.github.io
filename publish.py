@@ -48,7 +48,6 @@ def budget_range(amounts,code=''):
     return None if best is None else (round(best[0]),round(best[1]))
 
 HIGH_TICKET_USD=1000  # midpoint of the stated budget, in approximate US dollars
-SMALL_USD=250         # stated budgets below this are dropped
 
 BADGES={'asking for recommendations':'Asking for recommendations','small business':'Small business','amount mentioned':'Budget stated','fast payment language':'Fast pay','urgent language':'Urgent',
         'bounded scope':'One-off','few replies':'Few replies'}
@@ -157,6 +156,7 @@ def topic_feeds(rows,status,base,title,out):
     listed=[dict(kind='all',name='All leads',href='feed.xml',count=len(rows))]
     groups=[('category',c,[p for p in rows if p['categories'][:1]==[c]]) for c in sorted({p['categories'][0] for p in rows if p['categories']})]  # main section only
     groups+=[('market',m,[p for p in rows if m in p['countries']]) for m in MARKET_SLUGS]
+    groups.append(('high_ticket','High ticket',[p for p in rows if p.get('high_ticket')]))
     keep=set()
     for kind,name,picked in groups:
         name_slug=MARKET_SLUGS.get(name) if kind=='market' else slug(name)

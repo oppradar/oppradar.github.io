@@ -599,6 +599,9 @@ class Workflow(unittest.TestCase):
         small=next(p for p in feed['items'] if p['url'].endswith('/small'))
         self.assertEqual((big['high_ticket'],big['badges'][0],small['high_ticket']),(True,'High ticket',False))
         self.assertEqual(feed['meta']['high_ticket'],1)
+        hf=next(f for f in feed['meta']['feeds'] if f['kind']=='high_ticket')
+        self.assertEqual((hf['href'],hf['count']),('feeds/high-ticket.xml',1))
+        self.assertTrue((site/'feeds'/'high-ticket.xml').is_file())
     def test_contract_and_repeat_roles_blocked(self):
         for text in ('Senior React developer for a 6-month contract, W2 or C2C only. Need help building our web app, $5,000',
                      'Contract-to-hire Salesforce admin needed to set up our CRM. Budget $3,000',
