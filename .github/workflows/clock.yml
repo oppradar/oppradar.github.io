@@ -1,0 +1,46 @@
+name: Feed watchdog
+on:
+  workflow_dispatch:
+  schedule:
+    # An occasional restart if a dispatch fails. The concurrency lock serialises ticks.
+    - cron: "43 */6 * * *"
+
+permissions: {}
+concurrency:
+  group: radar-watchdog
+  cancel-in-progress: false
+
+jobs:
+  check:
+    if: github.ref == 'refs/heads/main' && github.repository == 'oppradar/oppradar.github.io'
+    # This separate, secret-free environment delays the job BEFORE allocating a runner.
+    environment: radar-interval
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    permissions:
+      actions: write
+    steps:
+      - name: Check for a missed update
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          api="repos/$GITHUB_REPOSITORY/actions"
+          started=$(gh api "$api/runs/$GITHUB_RUN_ID" --jq .created_at)
+          now=$(date +%s)
+          # Fail closed if someone removes the 15-minute environment wait rule.
+          if (( now - $(date -d "$started" +%s) < 890 )); then
+            echo "::error::Check the 15 minute wait timer on radar-interval."
+            exit 1
+          fi
+          # Only the fixed workflows on main can be triggered. Never execute repository code here.
+          runs=$(gh api "$api/workflows/update.yml/runs?branch=main&per_page=12")
+          recent=$(jq --argjson now "$now" '[.workflow_runs[] | select((.status!="completed" or .conclusion=="success") and ($now - (.created_at | fromdateiso8601) < 840))] | length' <<< "$runs")
+          if (( recent == 0 )); then
+            echo "No recent refresh. Starting the feed workflow."
+            gh api --method POST "$api/workflows/update.yml/dispatches" -f ref=main
+          else
+            echo "A recent refresh already covers this interval."
+          fi
+          # One successor, protected by the same wait timer and concurrency lock.
+          gh api --method POST "$api/workflows/clock.yml/dispatches" -f ref=main
