@@ -102,7 +102,7 @@ def normal(row,s):
                 replies=replies,board=s.get('buyer_board',False),secondary=s.get('secondary',False),
                 kind=s['kind'],inactive=bool(row.get('inactive')),detailed=bool(row.get('detailed')),
                 require=s.get('require'),category=s.get('category'),client_market=row.get('client_market'),
-                client_budget=row.get('client_budget'),currency=row.get('currency'),deadline=iso(epoch(row['deadline'])) if row.get('deadline') else None)
+                client_budget=row.get('client_budget'),currency=row.get('currency'),posted=row.get('posted'),deadline=iso(epoch(row['deadline'])) if row.get('deadline') else None)
 
 # Separate the requested deliverable from contextual mentions and prohibitions.
 MARKET_CODES={'United States':'US','United Kingdom':'UK','Australia':'Australia','Canada':'Canada','Ireland':'Ireland','New Zealand':'New Zealand'}
@@ -178,6 +178,8 @@ def assess(post,now,cfg):
     if post.get("inactive") or age< -0.1 or age>cfg['watch_hours']:
         return None
     if post.get('deadline') and epoch(post['deadline'])<=now: return None
+    if post['kind']=='switchyard':
+        return posted(post,age)
     title,body=post['title'],post['text']
     # A forum title alone often hides geography, employment terms or a seller pitch.
     if post['kind']=='forum' and not body.strip(): return None
@@ -330,6 +332,26 @@ def assess(post,now,cfg):
                 published=post['published'],age_hours=round(max(age,0),1),replies=post['replies'],
                 lane=lane,score=min(100,score),skills=skills,category=post.get('category'),amount_mentions=amounts,
                 timing=timing,signals=why,checks=flags,evidence=excerpt,text=body[:1800])
+
+def posted(post,age):
+    """A business asked Switchyard directly and a person approved it, so it is a buyer by definition.
+    Only safety and market checks apply."""
+    info=post.get('posted') or {}
+    t=(post['title']+' '+post['text']).casefold()
+    if re.search(RISK,t) or REVIEW_FARM.search(t):
+        return None
+    market=MARKET_CODES.get(post.get('client_market'))
+    if not market or not info.get('ref'):
+        return None
+    skills=list(dict.fromkeys(info.get('skills') or [])) or categorise(post['title'].casefold(),t)
+    amounts=[post['client_budget']] if post.get('client_budget') else []
+    brief=post['text'] if len(post['text'])<=600 else post['text'][:597].rsplit(' ',1)[0]+'…'
+    return dict(id=post['id'],source=post['source'],url=post['url'],title=post['title'],countries=[market],local=True,
+                currency=post.get('currency') or '',brief=brief,deadline=None,published=post['published'],
+                age_hours=round(max(age,0),1),replies=post['replies'],lane='priority',score=100,skills=skills,category=None,
+                amount_mentions=amounts,timing='unknown',signals=['client request','small business']+(['amount mentioned'] if amounts else []),
+                checks=[],evidence=brief,text=post['text'][:1800],
+                posted={k:info.get(k) for k in ('ref','business','town','timescale','cap')})
 
 def fingerprint(post):
     # Do not collapse unrelated short titles or different comments with similar headings.

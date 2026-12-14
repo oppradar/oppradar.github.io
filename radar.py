@@ -74,6 +74,14 @@ def ingest(db,rows,s,now,cfg):
                 (p['id'],dump(p),when,now))
         except (TypeError,KeyError,AttributeError,ValueError,OverflowError,OSError):
             bad+=1
+    if s and s['kind']=='switchyard' and not bad:
+        # A request removed from the Public tab leaves the feed at once.
+        listed={normal(r,s)['id'] for r in rows}
+        for r in db.execute('SELECT id,data FROM posts').fetchall():
+            post=json.loads(r[1])
+            if post['kind']=='switchyard' and post['source']==s['name'] and r[0] not in listed and not post['inactive']:
+                post['inactive']=True
+                db.execute('UPDATE posts SET data=? WHERE id=?',(dump(post),r[0]))
     return ok,bad,new
 
 def enrich(s,rows,now,known):

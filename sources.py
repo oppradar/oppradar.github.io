@@ -1,7 +1,9 @@
 """Read-only connectors. No API keys, paid requests, crawling or login automation."""
+import csv
 import datetime as dt
 import email.utils
 import html
+import io
 import json
 import os
 import re
@@ -76,6 +78,11 @@ def jobs(cfg,now):
             elif kind == 'mastodon':
                 endpoint = ('https://'+s.get('instance','mastodon.social')+'/api/v1/timelines/tag/'
                             + url.quote(phrase.lstrip('#'),safe='')+'?limit=40')
+            elif kind == 'switchyard':
+                # The published Public tab of Switchyard's moderation sheet, as CSV.
+                endpoint = s.get('url','')
+                if not re.match(r'https://docs\.google\.com/spreadsheets/d/e/[\w-]+/pub\?',endpoint):
+                    continue  # not set up yet
             elif kind == 'bluesky':
                 endpoint = 'https://api.bsky.app/xrpc/app.bsky.feed.searchPosts?' + url.urlencode(dict(
                     q=phrase,sort='latest',lang='en',since=since,limit=75))
@@ -217,6 +224,99 @@ def pph_jobs(data,allowed):
                    published=pph_time(a['posted_dt']),url=link,client_market=country,client_budget=budget,
                    currency=a.get('currency') or '',replies=a.get('proposalCount'))
 
+# ---------- Projects posted on Switchyard ----------
+# Businesses post through Switchyard's form. The owner copies approved requests, in their own
+# words, into a Public tab. Only these columns may appear there. Anything else stops the import,
+# so a name, email or phone number can never reach the feed by mistake.
+POSTED_COLUMNS=('ref','date','needs','business','town','country','budget','timescale','details','status','replies')
+POSTED_REQUIRED=('ref','date','needs','business','country','details')
+POSTED_COUNTRIES={'uk':'United Kingdom','united kingdom':'United Kingdom','great britain':'United Kingdom','england':'United Kingdom',
+    'scotland':'United Kingdom','wales':'United Kingdom','northern ireland':'United Kingdom','ireland':'Ireland',
+    'us':'United States','usa':'United States','united states':'United States','united states of america':'United States',
+    'canada':'Canada','australia':'Australia','new zealand':'New Zealand'}
+POSTED_MONEY={'United Kingdom':('£','GBP'),'Ireland':('€','EUR'),'United States':('$','USD'),'Canada':('$','CAD'),
+    'Australia':('$','AUD'),'New Zealand':('$','NZD')}
+# What a business can tick on the form: (pattern, Radar section, words for the headline).
+POSTED_NEEDS=((r'web ?site','Websites','a website'),(r'shop|store|e-?commerce','Online stores','an online shop'),
+    (r'receptionist|phone|calls?\b','Chatbots & voice agents','an AI receptionist'),(r'chat ?bot','Chatbots & voice agents','a chatbot'),
+    (r'automat','Workflow automation','a task automated'),(r'crm|booking','CRM & sales','a CRM or booking system'),
+    (r'\bapps?\b|software','Apps & software','an app or software'),(r'not sure','','advice on what to build'))
+PRIVATE_DETAIL=re.compile(r'(?:https?://|www\.)\S+|[\w.%+-]+@[\w.-]+\.\w+|\+?\d[\d ().-]{7,}\d',re.I)
+
+def posted_time(raw):
+    raw=raw.strip()
+    for f in ('%Y-%m-%dT%H:%M:%S%z','%Y-%m-%dT%H:%M:%SZ','%Y-%m-%d %H:%M:%S','%Y-%m-%d %H:%M','%Y-%m-%d',
+              '%d/%m/%Y %H:%M:%S','%d/%m/%Y %H:%M','%d/%m/%Y'):
+        try:
+            when=dt.datetime.strptime(raw,f)
+            break
+        except ValueError:
+            continue
+    else:
+        raise ValueError('date not understood: '+raw[:20])
+    if when.tzinfo:
+        return when.astimezone(UTC).isoformat()
+    try:
+        from zoneinfo import ZoneInfo
+        return when.replace(tzinfo=ZoneInfo('Europe/London')).astimezone(UTC).isoformat()
+    except Exception:
+        return when.replace(tzinfo=UTC).isoformat()
+
+def posted_jobs(data,s):
+    rows=list(csv.reader(io.StringIO(data.decode('utf-8-sig'))))
+    if not rows:
+        return
+    head=[re.sub(r'[^a-z]','',h.casefold()) for h in rows[0]]
+    for i,h in enumerate(head):
+        if h not in POSTED_COLUMNS and (h or any(len(r)>i and r[i].strip() for r in rows[1:])):
+            raise ValueError('Public tab has a column that is not allowed: '+rows[0][i][:30])
+    missing=[c for c in POSTED_REQUIRED if c not in head]
+    if missing:
+        raise ValueError('Public tab is missing columns: '+', '.join(missing))
+    link=s.get('link','https://oppradar.github.io/').rstrip('/')+'/'
+    cap=int(s.get('cap',5))
+    for r in rows[1:]:
+        row={h:clean(r[i]) for i,h in enumerate(head) if h and i<len(r)}
+        if not any(row.values()):
+            continue
+        ref=row['ref'].upper()
+        if not re.fullmatch(r'SY-\d{1,6}',ref):
+            raise ValueError('reference should look like SY-0001')
+        country=POSTED_COUNTRIES.get(row['country'].casefold().strip(' .'))
+        if not country:
+            continue  # outside Radar's six markets
+        replies=int(re.sub(r'\D','',row.get('replies','')) or 0)
+        status=row.get('status','').casefold()
+        needs=[]
+        for part in re.split(r'[,;]',row['needs']):
+            for pattern,section,words in POSTED_NEEDS:
+                if part.strip() and re.search(pattern,part,re.I):
+                    needs.append((section,words))
+                    break
+        needs=list(dict.fromkeys(needs))
+        phrases=[w for _,w in needs] or ['help with a project']
+        business=row['business'][:40].strip() or 'A business'
+        town=row.get('town','')[:40].strip()
+        title=(business[:1].upper()+business[1:]+' in '+(town or country)+' needs '+
+               (', '.join(phrases[:-1])+' and '+phrases[-1] if len(phrases)>1 else phrases[0]))
+        details=' '.join(PRIVATE_DETAIL.sub('',row['details']).split())[:1000]
+        symbol,code=POSTED_MONEY[country]
+        band=row.get('budget','')
+        nums=[n for n in re.findall(r'\d[\d,]*',band) if n.replace(',','').isdigit() and int(n.replace(',',''))>0]
+        if not nums:
+            budget=''
+        elif re.search(r'under|less|up to|below',band,re.I):
+            budget='Under '+symbol+nums[0]
+        elif len(nums)>1:
+            budget=symbol+nums[0]+' – '+symbol+nums[1]
+        else:
+            budget=symbol+nums[0]+('+' if '+' in band or re.search(r'over|more',band,re.I) else '')
+        yield dict(title=title,text=details,url=link+'?brief='+ref,published=posted_time(row['date']),
+                   inactive=status not in ('','open') or replies>=cap,client_market=country,client_budget=budget,
+                   currency=code,replies=replies,
+                   posted=dict(ref=ref,business=business,town=town,timescale=row.get('timescale','')[:40],cap=cap,
+                               skills=[x for x,_ in needs if x]))
+
 def parse(s,data):
     kind=s['kind']
     if kind=='rss':
@@ -227,6 +327,9 @@ def parse(s,data):
         return
     if kind=='pph':
         yield from pph_jobs(data,set(s.get('countries',[])))
+        return
+    if kind=='switchyard':
+        yield from posted_jobs(data,s)
         return
     obj=json.loads(data)
     if kind=='freetender':

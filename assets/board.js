@@ -99,8 +99,14 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden){visit.at=D
 const isNew=p=>baseline>0&&Date.parse(p.published)>baseline;
 
 // ---------- Lead helpers ----------
-const lanes={all:'All',direct:'Direct',market:'Marketplaces',tender:'Tenders'};
-const lane=p=>p.deadline?'tender':p.marketplace?'market':'direct';
+const lanes={all:'All',switchyard:'Posted on Switchyard',direct:'Direct',market:'Marketplaces',tender:'Tenders'};
+const lane=p=>p.posted?'switchyard':p.deadline?'tender':p.marketplace?'market':'direct';
+// Projects businesses posted on Switchyard. Agencies reply by email; Switchyard forwards the first few.
+const post=data.meta.post||null;
+function respond(p,body=''){
+  const relay=(data.meta.post||{}).relay;if(!p.posted||!relay)return '';
+  return 'mailto:'+relay+'?subject='+encodeURIComponent('Radar lead '+p.posted.ref+(agency.name?' · '+agency.name:''))+(body?'&body='+encodeURIComponent(body):'');
+}
 const type=p=>!p.amounts.length?'unknown':p.amounts.some(s=>/\/hr|\/hour|per hour/i.test(s))?'hourly':'fixed';
 // Each lead sits in one section: the first of its categories (chosen from the headline by rank.py).
 const categories={
@@ -131,14 +137,18 @@ const live=p=>!(p.deadline&&Date.parse(p.deadline)<=Date.now())&&Date.now()-Date
 function meta(p){
   const n=el('div','meta');
   if(isNew(p))n.append(el('span','new','New'));
-  if(lane(p)!=='market')n.append(el('span','direct',lane(p)==='direct'?'Direct':'Tender'));
-  const source=el('span','src');
-  if(p.source==='FreeTender')source.append(link('Data: FreeTender (freetender.net)',p.url));
-  else source.textContent=p.source;
-  n.append(source);
+  if(p.posted)n.append(el('span','sy','Posted on Switchyard'));
+  else{
+    if(lane(p)!=='market')n.append(el('span','direct',lane(p)==='direct'?'Direct':'Tender'));
+    const source=el('span','src');
+    if(p.source==='FreeTender')source.append(link('Data: FreeTender (freetender.net)',p.url));
+    else source.textContent=p.source;
+    n.append(source);
+  }
   if(p.countries.length)n.append(el('span','',p.countries.join(', ')));
   const time=el('span','time',ago(p.published));time.title=dateTime(p.published);time.dataset.time=p.published;n.append(time);
-  if(p.replies!=null)n.append(el('span','activity',p.replies+' '+(p.marketplace?(p.replies===1?'bid':'bids'):(p.replies===1?'reply':'replies'))));
+  if(p.posted)n.append(el('span','activity',p.replies+' of '+p.posted.cap+' replies'));
+  else if(p.replies!=null)n.append(el('span','activity',p.replies+' '+(p.marketplace?(p.replies===1?'bid':'bids'):(p.replies===1?'reply':'replies'))));
   return n;
 }
 function tags(p,full=false){
@@ -184,7 +194,11 @@ function card(p,i){
   const acts=el('div','acts');
   acts.append(saveButton(p),button('',e=>{e.stopPropagation();setStage(p,stageOf(p)==='passed'?'':'passed');render()},'quick','hide'));
   acts.lastChild.title=acts.lastChild.ariaLabel='Not for me · '+p.title;
-  const out=link('',p.url,'quick','ext');out.title=out.ariaLabel='View original · '+p.title;out.onclick=e=>{e.stopPropagation();markViewed(p.id)};acts.append(out);
+  const out=p.posted?link('',p.url,'quick','send'):link('',p.url,'quick','ext');
+  if(p.posted){out.removeAttribute('target');out.href=respond(p)||'#';out.title=out.ariaLabel='Reply through Switchyard · '+p.title;out.onclick=e=>{e.stopPropagation();markViewed(p.id);if(!respond(p)){e.preventDefault();detail(p)}}}
+  else{out.title=out.ariaLabel='View original · '+p.title;out.onclick=e=>{e.stopPropagation();markViewed(p.id)}}
+  acts.append(out);
+  if(p.posted)art.classList.add('posted');
   art.append(tile,copy,price(p),acts);
   art.onclick=e=>{if(!e.target.closest('button,a')&&!window.getSelection().toString())detail(p)};
   art.onpointerenter=()=>dispatchEvent(new CustomEvent('radar:focus',{detail:p.id}));
@@ -220,7 +234,7 @@ const PITCH={
 function opener(p){
   const [style]=mainCategory(p),t=cleanTitle(p.title).replace(/[.!?]+$/,'');
   const lines=['Hi there,',''];
-  lines.push(`I saw your post about “${t}”${p.source&&!p.marketplace?' on '+p.source:''}.`+(agency.name?` I run ${agency.name}.`:''));
+  lines.push((p.posted?`I saw your project on Switchyard (${p.posted.ref}).`:`I saw your post about “${t}”${p.source&&!p.marketplace?' on '+p.source:''}.`)+(agency.name?` I run ${agency.name}.`:''));
   lines.push(agency.pitch||PITCH[style]||PITCH.leads);
   lines.push('');
   const tools=p.tools.slice(0,3);
@@ -247,7 +261,8 @@ function detail(p,keep=false){
     b.setAttribute('aria-pressed',stageOf(p)===k);stages.append(b);
   }
   const brief=el('div','briefText');
-  brief.append(el('h4','',p.source==='FreeTender'?'Tender summary':'From the listing'),el('p','',p.excerpt.replace(/(^|\s)[#*_`>]+(?=\s|$)/g,'$1').replace(/\*\*/g,'')));
+  brief.append(el('h4','',p.posted?'From the business':p.source==='FreeTender'?'Tender summary':'From the listing'),el('p','',p.excerpt.replace(/(^|\s)[#*_`>]+(?=\s|$)/g,'$1').replace(/\*\*/g,'')));
+  if(p.posted?.timescale)brief.append(el('p','when','When: '+p.posted.timescale));
   const tg=tags(p,true);
   const warn=el('div','cautions');
   if(p.deadline)warn.append(el('p','','Tender closes '+dateTime(p.deadline)+'. Check eligibility in the notice.'));
@@ -258,6 +273,7 @@ function detail(p,keep=false){
   const da=el('div','draftActs');
   da.append(button('Copy opener',async()=>{try{await navigator.clipboard.writeText(ta.value);toast('Opener copied. Paste it into the original listing.')}catch{ta.select();toast('Press Ctrl or Cmd + C to copy')}},'ghost','copy'));
   draft.append(dh,ta,da);
+  if(p.posted)draft.append(el('p','hint','Switchyard forwards the first '+p.posted.cap+' replies to the business. Include your website and how to reach you.'));
   if(!agency.name&&!agency.pitch)draft.append(el('p','hint','Add your agency details once to personalise every opener.'));
   const notes=el('div','notes'),nt=el('textarea');
   nt.rows=3;nt.placeholder='Private notes, e.g. called Tuesday, follow up Friday';nt.value=pipe[p.id]?.note||'';nt.setAttribute('aria-label','Private notes');
@@ -267,11 +283,15 @@ function detail(p,keep=false){
   };
   notes.append(el('h4','','Notes'),nt);
   const actions=el('div','actions sticky');
-  const view=link(p.source==='FreeTender'?'View notice':'View original',p.url,'primary','ext');view.onclick=()=>markViewed(p.id);
+  let view;
+  if(p.posted){
+    view=link('Reply through Switchyard','','primary','send');view.removeAttribute('target');view.href=respond(p)||'#';
+    view.onclick=e=>{markViewed(p.id);const to=respond(p,ta.value);if(to)view.href=to;else{e.preventDefault();toast('Replies open soon.')}};
+  }else{view=link(p.source==='FreeTender'?'View notice':'View original',p.url,'primary','ext');view.onclick=()=>markViewed(p.id)}
   actions.append(button('',async()=>{
     const url=p.url;
     if(navigator.share){try{await navigator.share({title:cleanTitle(p.title),url});return}catch(e){if(e.name==='AbortError')return}}
-    try{await navigator.clipboard.writeText(url);toast('Original link copied')}catch{window.prompt('Copy the original link',url)}
+    try{await navigator.clipboard.writeText(url);toast(p.posted?'Link copied':'Original link copied')}catch{window.prompt('Copy the link',url)}
   },'ghost square','share'),saveButton(p,true),view);
   actions.children[0].title=actions.children[0].ariaLabel='Share or copy link';
   wrap.append(head,h,cost,stages,brief,tg);
@@ -324,6 +344,22 @@ function sources(){
   show('Source status',intro,rows,note);
 }
 function shortcuts(){show('Keyboard shortcuts',$('.keys dl').cloneNode(true))}
+function fillPost(node){
+  for(const n of node.querySelectorAll('.cap'))n.textContent=post.cap;
+  for(const a of node.querySelectorAll('.relay')){a.textContent=post.relay;a.href='mailto:'+post.relay}
+  const form=node.querySelector('.postForm');if(form)form.href=post.form;
+  return node;
+}
+function privacy(){if(post)show('Privacy notice',fillPost($('#privacyInfo').content.cloneNode(true)))}
+function postProject(){
+  if(!post)return;
+  show('Post a project',fillPost($('#postInfo').content.cloneNode(true)));
+  contents.querySelector('.viewPrivacy').onclick=privacy;
+}
+if(post){
+  for(const id of ['#postBtn','#postLink','#postBand','#privacyBtn'])$(id).hidden=false;
+  $('#postBtn').onclick=postProject;$('#privacyBtn').onclick=privacy;
+}
 $('#health').onclick=$('#sources').onclick=sources;
 $('#about').onclick=$('#aboutFooter').onclick=()=>{
   show('How Radar works',$('#explain').content.cloneNode(true));
@@ -364,7 +400,7 @@ function base(p,ignore=''){
   if(ignore!=='fresh'&&state.fresh&&!isNew(p))return false;
   const words=state.q.toLowerCase().trim().split(/\s+/).filter(Boolean);
   if(!words.length)return true;
-  const text=[p.title,p.excerpt,p.source,...p.tools,...p.categories,...p.countries,...p.badges].join(' ').toLowerCase();
+  const text=[p.title,p.excerpt,p.source,...p.tools,...p.categories,...p.countries,...p.badges,p.posted?.ref||''].join(' ').toLowerCase();
   return words.every(w=>text.includes(w));
 }
 const filtered=(ignore)=>data.items.filter(p=>base(p,ignore));
@@ -374,12 +410,13 @@ function sorted(items){
   if(Object.hasOwn(comparisons,state.sort))return items.sort((a,b)=>comparisons[state.sort](a,b)||latest(a,b));
   // Keep the timeline moving, reserving periodic slots for other sources.
   items.sort(latest);
-  const out=[],seen=new Set();
+  // Projects posted on Switchyard come first: they are checked and nobody else has them.
+  const out=items.filter(p=>p.posted),seen=new Set();items=items.filter(p=>!p.posted);
   while(items.length){
     let i=0;
     // Bring distinct sources into the first screenful and keep every match.
     // Later pages resume the gentler rotation. Explicit sorts bypass this.
-    if((out.length<15?out.length%3===1:out.length%4===1)&&seen.has(items[0].source)){
+    if(out.length&&(out.length<15?out.length%3===1:out.length%4===1)&&seen.has(items[0].source)){
       i=items.findIndex(p=>!seen.has(p.source));
       if(i<0)i=items.findIndex(p=>p.source!==items[0].source&&p.source!==out.at(-1).source);
     }
@@ -425,7 +462,7 @@ function render(){
   const nav=$('#lanes');nav.replaceChildren();
   for(const [k,v] of Object.entries(lanes)){
     const count=k==='all'?all.length:all.filter(p=>lane(p)===k).length;
-    if(k==='tender'&&!data.items.some(p=>p.deadline)&&state.lane!==k)continue;
+    if((k==='tender'&&!data.items.some(p=>p.deadline)||k==='switchyard'&&!data.items.some(p=>p.posted))&&state.lane!==k)continue;
     const b=button(v,()=>{state.lane=k;change()});b.append(el('span','',count));b.setAttribute('aria-pressed',state.lane===k);nav.append(b);
   }
   const fresh=filtered('fresh').filter(isNew).length;
@@ -595,7 +632,8 @@ function load(){
 }
 function init(){
   load();
-  const params=new URLSearchParams(location.hash.slice(1));
+  const asked=location.hash.slice(1),brief=new URLSearchParams(location.search).get('brief');
+  const params=new URLSearchParams(asked);
   for(const k in defaults)state[k]=params.get(k)||defaults[k];
   if(params.get('direct')==='1')state.lane='direct';
   if(!Object.hasOwn(lanes,state.lane))state.lane='all';
@@ -606,6 +644,13 @@ function init(){
   if(![6,24,72,168,336].includes(+state.h))state.h='336';
   if(state.cat&&!catList().includes(state.cat))state.cat='';
   change();freshness();ticker();
+  if(asked==='post')postProject();
+  else if(asked==='privacy')privacy();
+  if(brief){
+    const p=data.items.find(x=>x.posted?.ref===brief);
+    history.replaceState(null,'',location.pathname+location.hash);
+    if(p)detail(p);else toast('That project is no longer open.');
+  }
 }
 let typing;
 $('#q').oninput=e=>{clearTimeout(typing);typing=setTimeout(()=>{state.q=e.target.value;state.view='';change()},120)};
@@ -652,7 +697,7 @@ document.addEventListener('keydown',e=>{
     else if(k==='k'||e.key==='ArrowLeft'){e.preventDefault();step(-1)}
     else if(k==='s'&&open){setStage(open,stageOf(open)&&stageOf(open)!=='passed'?'':'saved');render();refreshDrawer()}
     else if(k==='x'&&open){const p=open;setStage(p,'passed');step(1);if(open===p)drawer.close()}
-    else if(k==='v'&&open){markViewed(open.id);window.open(open.url,'_blank','noopener,noreferrer')}
+    else if(k==='v'&&open){markViewed(open.id);if(open.posted){if(respond(open))location.href=respond(open)}else window.open(open.url,'_blank','noopener,noreferrer')}
     return;
   }
   if(panel.open)return;
@@ -666,7 +711,7 @@ document.addEventListener('keydown',e=>{
     if(k==='o'){detail(p)}
     else if(k==='s'){setStage(p,stageOf(p)&&stageOf(p)!=='passed'?'':'saved');render();$(`article[data-id="${CSS.escape(p.id)}"] .open`)?.focus()}
     else if(k==='x'){const cards=$$('#list article.lead'),i=cards.findIndex(a=>a.dataset.id===p.id);setStage(p,'passed');render();$$('#list article.lead')[Math.min(i,$$('#list article.lead').length-1)]?.querySelector('.open')?.focus()}
-    else if(k==='v'){markViewed(p.id);window.open(p.url,'_blank','noopener,noreferrer')}
+    else if(k==='v'){markViewed(p.id);if(p.posted){if(respond(p))location.href=respond(p)}else window.open(p.url,'_blank','noopener,noreferrer')}
   }
 });
 

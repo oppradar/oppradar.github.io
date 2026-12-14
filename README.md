@@ -57,6 +57,15 @@ Every source is checked every 15 minutes, apart from rate-limited UiPath (2 hour
 * [FreeTender](https://freetender.net/developers) public JSON feeds for IT in all six markets and professional services in the UK. Only matching projects with a named buyer and a closing date are eligible. Grants, market research and stated values above one million in the original currency are excluded. Where the publisher supplies only a calendar date, Radar uses midnight UTC for age calculations. Check the original notice before bidding.
 * Reddit remains off pending approved access. X, LinkedIn and Facebook are outside the public feed.
 
+### Post a project (businesses)
+
+Businesses can post a request through Switchyard's Google Form. A person checks each request and copies the approved ones, in their own words, into a separate **Public** tab, which is published as CSV. The `switchyard` source reads that tab every 15 minutes. These leads appear first, under **Posted on Switchyard**, and agencies reply by email to Switchyard, which forwards up to 5 replies to the business.
+
+* The Public tab may only have these columns: Ref, Date, Needs, Business, Town, Country, Budget, Timescale, Details, Status, Replies. Any other column, such as a name, email or phone number, stops the import. Emails, phone numbers and links in Details are removed.
+* Set Status to `full`, `closed` or `filled`, or set Replies to the cap, to close a request. Deleting the row takes it off at the next check.
+* Nothing shows on the page until `post.form` (a Google Forms link) and `post.relay` (the reply address) are set in `settings.json`, and the source's `url` is the sheet's published CSV link.
+* A link such as `/?brief=SY-0001` opens that request, and `#post` opens the form section.
+
 ### Reddit
 
 The scheduled job searches small-business subreddits (r/smallbusiness, r/sweatystartup, r/UKsmallbusiness, r/AusSmallBusiness, r/Contractor, r/HVAC, r/Plumbing, r/realtors, r/Dentistry and others) and reads r/forhire, r/hiring, r/n8n, r/zapier and r/gohighlevel through Reddit's official API. It stays off until three settings exist:

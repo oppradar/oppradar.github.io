@@ -62,6 +62,18 @@ def repo_key(url):
     parts=url.split('/')
     return '/'.join(parts[2:5]) if 'github.com' in parts[2] else None
 
+def post_settings(cfg):
+    """The business form and reply address, once the owner has created them. Until then nothing shows."""
+    post=cfg.get('post') or {}
+    form=(post.get('form') or '').strip()
+    relay=(post.get('relay') or '').strip()
+    if not re.match(r'https://(?:docs\.google\.com/forms/d/e/[\w-]+/viewform|forms\.gle/\w+)$',form):
+        return None
+    if not re.fullmatch(r'[\w.+-]+@[\w-]+(?:\.[\w-]+)+',relay):
+        return None
+    cap=next((int(s.get('cap',5)) for s in cfg['sources'] if s['kind']=='switchyard'),5)
+    return dict(form=form,relay=relay,cap=cap)
+
 def public(items,cfg):
     """Keep short excerpts and links only. Cap repetitive bounty repositories."""
     site=cfg.get('site',{})
@@ -78,7 +90,9 @@ def public(items,cfg):
         host=p['url'].split('/')[2]
         market=any(host==m or host.endswith('.'+m) for m in MARKETPLACES)
         badges=[BADGES[s] for s in p['signals'] if s in BADGES]
-        if p.get('deadline'):
+        if p.get('posted'):
+            badges.insert(0,'Posted on Switchyard')
+        elif p.get('deadline'):
             badges.insert(0,'Public tender')
         elif not market:
             badges.insert(0,'Direct request')
@@ -89,6 +103,8 @@ def public(items,cfg):
                         amounts=p['amount_mentions'],timing=p['timing'],replies=p['replies'],
                         badges=badges,
                         cautions=[CAUTIONS.get(c,c) for c in p['checks'] if c not in HIDDEN],excerpt=excerpt))
+        if p.get('posted'):
+            out[-1]['posted']=p['posted']  # public fields only: see sources.POSTED_COLUMNS
     out.sort(key=lambda a:a['published'],reverse=True)
     return out[:site.get('max_items',500)]
 
@@ -151,6 +167,9 @@ def publish(items,status,cfg,out):
               healthy=status['healthy'],configured=status['configured'],sources=list(families.values()),
               last_success=max((f['success'] or 0 for f in feeds),default=0))
     meta['feeds']=topic_feeds(rows,status,site_url(),title,out)
+    post=post_settings(cfg)
+    if post:
+        meta['post']=post
     payload=dump(dict(meta=meta,items=rows))
     for ch in '<>&':  # keep listing text from closing the script element
         payload=payload.replace(ch,'\\u%04x'%ord(ch))

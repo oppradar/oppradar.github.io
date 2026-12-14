@@ -179,6 +179,55 @@ class Readers(unittest.TestCase):
             list(sources.parse(src,b'<html>maintenance</html>'))
         with self.assertRaises(ValueError):
             list(sources.jobs(dict(CFG,sources=[dict(src,queries=['../login'])]),NOW))
+    def test_posted_on_switchyard(self):
+        src=next(s for s in CFG['sources'] if s['kind']=='switchyard')
+        sheet=('Ref,Date,Needs,Business,Town,Country,Budget,Timescale,Details,Status,Replies\r\n'
+               'SY-0001,13/12/2026 18:30:00,"Website, AI receptionist or phone answering",plumber,Leeds,UK,"1,000-5,000",Within a month,'
+               '"We are a 3-van firm. Our site is old and we miss calls. Call 07700 900123 or bob@example.com, see www.bob.example",,2\r\n'
+               'SY-0002,2026-12-13,Online shop,salon,,Ireland,Under 250,As soon as possible,Need to sell gift cards online.,full,1\r\n'
+               'SY-0003,2026-12-13,Website,bakery,Pune,India,Not sure,Just exploring,Need a website.,,0\r\n'
+               'SY-0004,2026-12-13,Automate a task,estate agent,Perth,Australia,5000+,Just exploring,Copy enquiries into our CRM.,open,5\r\n'
+               ',,,,,,,,,,\r\n').encode()
+        rows=list(sources.parse(src,sheet))
+        self.assertEqual([r['url'].rsplit('=',1)[1] for r in rows],['SY-0001','SY-0002','SY-0004'])  # India is outside the six markets
+        self.assertEqual([r['inactive'] for r in rows],[False,True,True])  # marked full, or reply cap reached
+        first=rows[0]
+        self.assertEqual(first['title'],'Plumber in Leeds needs a website and an AI receptionist')
+        self.assertEqual(first['published'][:16],'2026-12-13T18:30')
+        self.assertNotRegex(first['text'],r'07700|@|www\.')
+        p=rank.assess(rank.normal(first,src),NOW,CFG)
+        self.assertEqual((p['countries'],p['amount_mentions'],p['skills'],p['lane']),(['UK'],['£1,000 – £5,000'],['Websites','Chatbots & voice agents'],'priority'))
+        self.assertIsNone(rank.assess(rank.normal(rows[1],src),NOW,CFG))
+        item=publish.public([p],CFG)[0]
+        self.assertEqual(item['posted'],dict(ref='SY-0001',business='plumber',town='Leeds',timescale='Within a month',cap=5))
+        self.assertEqual((item['badges'][0],item['categories'][0],item['budget_usd']),('Posted on Switchyard','Websites',round(5000*publish.TO_USD['gbp'])))
+        self.assertEqual(rows[1]['client_budget'],'Under €250')
+        self.assertEqual(rows[2]['client_budget'],'$5000+')
+        # A private column stops the whole import, so contact details never reach the feed.
+        for column in ('Email','Your name','Phone','Business name','Email address'):
+            with self.assertRaises(ValueError):
+                list(sources.parse(src,sheet.replace(b'Replies\r\n',b'Replies,'+column.encode()+b'\r\n',1)))
+        with self.assertRaises(ValueError):
+            list(sources.parse(src,b'Ref,Date,Needs,Business,Country\r\nSY-1,2026-12-13,Website,cafe,UK\r\n'))  # no details column
+        with self.assertRaises(ValueError):
+            list(sources.parse(src,sheet.replace(b'SY-0001',b'0001',1)))
+        # Nothing is fetched or shown until the owner sets up the sheet and form.
+        self.assertFalse([j for j in sources.jobs(dict(CFG,sources=[src]),NOW)])
+        self.assertEqual(len(list(sources.jobs(dict(CFG,sources=[dict(src,url='https://docs.google.com/spreadsheets/d/e/2PACX-abc/pub?gid=1&single=true&output=csv')]),NOW))),1)
+        self.assertIsNone(publish.post_settings(CFG))
+        good=dict(CFG,post=dict(form='https://forms.gle/abc123',relay='projects@example.com'))
+        self.assertEqual(publish.post_settings(good),dict(form='https://forms.gle/abc123',relay='projects@example.com',cap=5))
+        self.assertIsNone(publish.post_settings(dict(CFG,post=dict(form='https://evil.example/forms',relay='projects@example.com'))))
+    def test_posted_withdrawn(self):
+        src=dict(next(s for s in CFG['sources'] if s['kind']=='switchyard'))
+        head='Ref,Date,Needs,Business,Town,Country,Budget,Timescale,Details,Status,Replies\r\n'
+        line='SY-000{0},2026-12-13 18:00,Website,cafe,Bath,UK,,,Need a new website for the cafe.,,0\r\n'
+        tmp=tempfile.TemporaryDirectory();self.addCleanup(tmp.cleanup)
+        db=radar.connect(Path(tmp.name))
+        radar.ingest(db,list(sources.parse(src,(head+line.format(1)+line.format(2)).encode())),src,NOW,CFG)
+        radar.ingest(db,list(sources.parse(src,(head+line.format(2)).encode())),src,NOW,CFG)
+        live={json.loads(r[0])['url'].rsplit('=',1)[1]:json.loads(r[0])['inactive'] for r in db.execute('SELECT data FROM posts')}
+        self.assertEqual(live,{'SY-0001':True,'SY-0002':False})
     def test_social_sellers(self):
         src=dict(kind='bluesky',name='B')
         def social(text): return rank.assess(rank.normal(dict(row(text),source='B'),src),NOW,CFG)

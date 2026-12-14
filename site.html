@@ -5,11 +5,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; font-src 'self'; script-src 'self' 'unsafe-inline'; connect-src 'self'; base-uri 'none'; form-action 'none'">
-<title>{{TITLE}} | Latest client briefs</title>
+<title>{{TITLE}} | Clients hiring now</title>
 <meta name="description" content="Radar by Switchyard: free, live client leads for AI, automation and web agencies. Businesses in the UK, US, Canada, Australia, New Zealand and Ireland asking for websites, AI receptionists, CRM work and automation.">
 <meta name="theme-color" content="#102B41">
 <meta property="og:title" content="Radar by Switchyard">
-<meta property="og:description" content="Latest client briefs. Live requests for websites, AI agents and automation, updated every 15 minutes.">
+<meta property="og:description" content="Clients hiring now. Live requests from businesses that need a website, AI or automation, updated every 15 minutes.">
 <meta property="og:type" content="website">
 <link rel="icon" href="assets/icon-64.png" type="image/png">
 <link rel="apple-touch-icon" href="assets/icon-180.png">
@@ -65,13 +65,14 @@
 <button id="radarBtn" aria-pressed="true" title="Radar home"><svg aria-hidden="true"><use href="#i-radar"/></svg>Radar</button>
 <button id="pipeBtn" aria-pressed="false"><svg aria-hidden="true"><use href="#i-pipe"/></svg>Pipeline<span id="pipeN" hidden>0</span></button>
 </nav>
-<div class="utilities"><button id="about" class="plain">How it works</button><button id="theme" aria-label="Switch colour theme"><svg><use href="#i-moon"/></svg></button></div>
+<div class="utilities"><button id="postBtn" class="outline" hidden>Post a project</button><button id="about" class="plain">How it works</button><button id="theme" aria-label="Switch colour theme"><svg><use href="#i-moon"/></svg></button></div>
 </div></header>
 <div class="hero"><div class="wrap">
 <div class="intro">
 <button class="pulse plain" id="health"><i></i><span id="fresh">Checking feed</span></button>
-<h1>Latest client briefs</h1>
-<p>Free leads for web, AI and automation agencies.</p>
+<h1>Clients <em>hiring now</em></h1>
+<p>Businesses asking for websites, AI and automation. Free for agencies, refreshed every 15 minutes.</p>
+<a class="bizLink" id="postLink" href="#post" hidden>Are you a business? <b>Post a project free</b><svg aria-hidden="true"><use href="#i-right"/></svg></a>
 <div class="ticker" id="ticker" aria-live="off"></div>
 </div>
 </div></div>
@@ -102,7 +103,8 @@
 <section class="card keys"><h2><svg><use href="#i-key"/></svg>Shortcuts</h2><dl><dt><kbd>/</kbd></dt><dd>Search</dd><dt><kbd>J</kbd> <kbd>K</kbd></dt><dd>Next and previous lead</dd><dt><kbd>Enter</kbd></dt><dd>Open the brief</dd><dt><kbd>S</kbd></dt><dd>Save to pipeline</dd><dt><kbd>X</kbd></dt><dd>Not for me</dd><dt><kbd>V</kbd></dt><dd>View original</dd><dt><kbd>P</kbd></dt><dd>Pipeline</dd></dl></section>
 </aside>
 </div>
-<footer><div class="fbrand"><img class="logo light" src="assets/switchyard.png" alt="Switchyard" width="126" height="24"><img class="logo dark" src="assets/switchyard-light.png" alt="" width="126" height="24"><span>Radar is free for everyone. No account, ads or tracking.</span></div><div class="flinks"><button id="aboutFooter">How it works</button><button id="sources">Sources</button><button id="agencyBtn">Your agency</button><a href="feed.xml">RSS</a><a href="feed.json">JSON</a></div></footer>
+<section class="band" id="postBand" hidden><div><h2>Need a website, an AI receptionist or a job automated?</h2><p>Tell Switchyard in two minutes and agencies will get in touch. Free, no account.</p><p class="hint">Agencies: got a client you can’t take on? Send them here.</p></div><a class="primary" href="#post">Post a project</a></section>
+<footer><div class="fbrand"><img class="logo light" src="assets/switchyard.png" alt="Switchyard" width="126" height="24"><img class="logo dark" src="assets/switchyard-light.png" alt="" width="126" height="24"><span>Radar is free for everyone. No account, ads or tracking.</span></div><div class="flinks"><button id="aboutFooter">How it works</button><button id="sources">Sources</button><button id="agencyBtn">Your agency</button><button id="privacyBtn" hidden>Privacy</button></div></footer>
 </main>
 <dialog id="panel" aria-labelledby="panelTitle"><div class="dhead"><h2 id="panelTitle">Filters</h2><button aria-label="Close" class="close"><svg><use href="#i-x"/></svg></button></div><div id="contents"></div></dialog>
 <dialog id="drawer" aria-labelledby="leadTitle"><div class="dhead"><div class="nav"><button class="close" id="prevLead" aria-label="Previous lead"><svg><use href="#i-left"/></svg></button><button class="close" id="nextLead" aria-label="Next lead"><svg><use href="#i-right"/></svg></button><span id="leadPos"></span></div><button aria-label="Close" class="close" id="closeLead"><svg><use href="#i-x"/></svg></button></div><div id="lead"></div></dialog>
@@ -127,15 +129,34 @@
 <div class="actions"><button type="button" class="plain clear">Clear details</button><button type="submit" class="primary">Save details</button></div>
 </form></template>
 <template id="explain">
-<p class="lede">Radar is Switchyard’s free lead feed. It finds businesses asking for websites, AI agents, CRM help and workflow automation, so you can contact them through the original listing.</p>
-<h3>Where the work comes from</h3>
-<p>Direct requests come from community posts and project boards. Marketplaces involve bidding and may charge fees. Public tenders have their own eligibility rules.</p>
-<h3>How leads are chosen</h3>
-<p>Python rules check every brief for buyer language, project type, budget and location. No AI credits are used. Recommended mixes recent requests from different sources. The $250 filter uses approximate US dollars.</p>
-<p>Radar covers six English-speaking markets. Community locations may be missing or inferred. Confirm location, budget and availability before you pitch. Never pay a client for access to work.</p>
-<h3>Your pipeline stays private</h3>
-<p>Saved leads, notes, stages and agency details stay in this browser. Saved leads stay in your pipeline after they leave the feed. Listings leave the feed after 14 days.</p>
+<p class="lede">Radar finds businesses asking for websites, AI and automation work, and lists them in one place. It’s free, with no account.</p>
+<p>Leads come from public project boards, marketplaces, forums and tenders, checked every 15 minutes. Reply through the original listing, and check the budget and location before you pitch.</p>
+<p>Your saved leads, notes and agency details stay in this browser.</p>
 <div class="actions"><button class="plain viewKeys">Keyboard shortcuts</button><button class="primary viewSources">Check sources</button></div>
+</template>
+<template id="postInfo">
+<p class="lede">Tell us what you need, and up to <span class="cap">5</span> agencies will get in touch. Free, no account.</p>
+<ol class="steps">
+<li><span><b>Tell us what you need.</b> It takes two minutes.</span></li>
+<li><span><b>We check it.</b> A real person reads every request. Your name, email and phone number are never published.</span></li>
+<li><span><b>Agencies get in touch.</b> Replies come to you through Switchyard. You choose who to talk to.</span></li>
+</ol>
+<p>Plumbers, salons, clinics, estate agents, cafés and shops use it for websites, online shops, AI receptionists, booking systems and automation.</p>
+<div class="actions"><button type="button" class="plain viewPrivacy">Privacy notice</button><a class="primary postForm" target="_blank" rel="noopener noreferrer"><svg aria-hidden="true"><use href="#i-ext"/></svg>Post your project</a></div>
+<p class="hint">The form opens in Google Forms. For now we cover the UK, Ireland, the US, Canada, Australia and New Zealand.</p>
+</template>
+<template id="privacyInfo">
+<p class="lede">Browsing Radar collects nothing. Posting a project is the only time Switchyard asks for personal details.</p>
+<h3>What we collect</h3>
+<p>What you need, your type of business, town, country, budget and timescale, plus your name, email and, if you choose, a phone number.</p>
+<h3>What is published</h3>
+<p>Only your request in our words: what you need, your type of business, town, country, budget and timescale. Your name, email and phone number are never published.</p>
+<h3>Who sees your details</h3>
+<p>Switchyard reads every request. We forward up to <span class="cap">5</span> agency replies to you. We only share your email with an agency if you ask us to. Google stores the form and replies for us.</p>
+<h3>How long we keep them</h3>
+<p>We delete your contact details 90 days after your request closes. To have them deleted sooner, or to take your request down, email <a class="relay"></a>.</p>
+<h3>Before you agree to work</h3>
+<p>Switchyard does not vet agencies or guarantee replies. Check reviews, past work and terms before you agree to anything. Never pay before you have a written quote.</p>
 </template>
 <div id="toast" role="status" hidden></div>
 <script>
