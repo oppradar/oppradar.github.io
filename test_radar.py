@@ -81,7 +81,7 @@ class Ranking(unittest.TestCase):
             self.assertIsNone(score(text),text)
     def test_rate_and_small(self):
         self.assertIn('rate may not be total',score('Hiring a Make.com developer today at £75/hour')['checks'])
-        self.assertEqual(score('Need someone today to automate my emails £5')['lane'],'watch')
+        self.assertIsNone(score('Need someone today to automate my emails £5'))
     def test_age(self):
         self.assertIsNone(score(age=CFG['watch_hours']+1))
         self.assertIsNone(score(age=-24))
@@ -484,7 +484,7 @@ class Workflow(unittest.TestCase):
         self.assertEqual(json.loads((out/'queue.jsonl').read_text())['lane'],'priority')
 
     def test_site(self):
-        rows=[row(f'Hiring: [bounty] automate our invoice workflow, issue {i}. $100 on merge.',link=f'https://github.com/spam/repo/issues/{i}') for i in range(6)]
+        rows=[row(f'Hiring: [bounty] automate our invoice workflow, issue {i}. $400 on merge.',link=f'https://github.com/spam/repo/issues/{i}') for i in range(6)]
         rows.append(row('Need someone to build an n8n workflow &lt;script&gt;alert(1)&lt;/script&gt; Budget £400',link='https://example.org/n8n'))
         radar.ingest(self.db,rows,None,NOW,CFG)
         site=self.root/'site'
@@ -516,6 +516,29 @@ class Workflow(unittest.TestCase):
         self.assertEqual((lead['tools'],lead['budget_usd'],lead['marketplace'],lead['badges'][0]),(['n8n'],508,False,'Direct request'))
         import xml.etree.ElementTree as ET
         self.assertEqual(len(ET.parse(site/'feed.xml').getroot().findall('{http://www.w3.org/2005/Atom}entry')),len(items))
+    def test_high_ticket_and_small_budgets(self):
+        p=score('Looking to hire someone to build a booking website for our clinic. Budget $1,500')
+        self.assertTrue(p['high_ticket'])
+        self.assertIn('high ticket',p['signals'])
+        self.assertTrue(score('Need a Shopify store built for our bakery, budget £900')['high_ticket'])  # about $1,140
+        self.assertFalse(score('Need a Shopify store built for our bakery, budget $600')['high_ticket'])
+        for text in ('Need a Shopify store built for our bakery, budget $150','Need a website for my salon. Budget $30 - $250 USD'):
+            self.assertIsNone(score(text),text)
+        self.assertIsNotNone(score('Need a website for my salon. Budget $250 - $750 USD'))
+        self.assertEqual(publish.budget_range(['$750 - $1,500 USD']),(750,1500))
+        self.assertEqual(publish.budget_range(['$750 - $1,500'],'AUD'),(488,975))
+        self.assertIsNone(publish.budget_range(['$60/hr']))
+    def test_high_ticket_in_feed(self):
+        radar.ingest(self.db,[row('Need someone to build a CRM and client portal for our firm. Budget $5,000',link='https://example.org/big'),
+                              row(link='https://example.org/small')],None,NOW,CFG)
+        site=self.root/'site'
+        with contextlib.redirect_stdout(io.StringIO()):
+            radar.report(self.db,self.root,CFG,NOW,site=site)
+        feed=json.loads((site/'feed.json').read_text())
+        big=next(p for p in feed['items'] if p['url'].endswith('/big'))
+        small=next(p for p in feed['items'] if p['url'].endswith('/small'))
+        self.assertEqual((big['high_ticket'],big['badges'][0],small['high_ticket']),(True,'High ticket',False))
+        self.assertEqual(feed['meta']['high_ticket'],1)
     def test_budget(self):
         self.assertEqual([publish.budget_usd(a) for a in (['$15 - $25'],['₹600 - ₹1500'],['$2k'],['$60/hr'],[])],[25,18,2000,None,None])
 

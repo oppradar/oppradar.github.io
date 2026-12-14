@@ -2,6 +2,7 @@
 import hashlib
 import re
 from sources import clean, canonical, epoch, iso
+from publish import budget_range, HIGH_TICKET_USD, SMALL_USD
 
 # What the client wants built. A post must match at least one to appear.
 # Order matters: when a headline names several, the first match becomes the
@@ -250,6 +251,13 @@ def assess(post,now,cfg):
         code=re.search(r'\b(USD|GBP|CAD|AUD|NZD|EUR)\b',market_budget)
         if code: currency=code[1]
     if post['kind'] in ('tenders','freetender'): amounts=[post['client_budget']] if post.get('client_budget') else []
+    # Budget size: drop small jobs, mark high-ticket ones. The midpoint of a range is used,
+    # so "$250 - $750" counts as $500 and "$750 - $1,500" as $1,125.
+    span=budget_range(amounts,currency)
+    middle=(span[0]+span[1])/2 if span else None
+    if middle is not None and middle<SMALL_USD:
+        return None
+    high_ticket=middle is not None and middle>=HIGH_TICKET_USD
     paid=bool(amounts or re.search(PAID,t))
     urgent=bool(re.search(URGENT,t))
     if not (skills or gh):
@@ -276,6 +284,7 @@ def assess(post,now,cfg):
     elif paid: add(10,'payment language')
     else: flags.append('no pay evidence')
     if urgent: add(13,'urgent language')
+    if high_ticket: add(15,'high ticket')
     if re.search(r'\b(?:one[ -]off|fixed[ -]price|single task|quick fix|one[ -]time)\b',t):
         add(7,'bounded scope')
     if post['replies'] is not None:
@@ -330,7 +339,7 @@ def assess(post,now,cfg):
     excerpt=content[max(0,match.start()-80):match.end()+110] if match else content[:190]
     return dict(id=post['id'],source=post['source'],url=post['url'],title=title,countries=where,local=local,currency=currency,brief=short_brief(title,body),deadline=post.get('deadline'),
                 published=post['published'],age_hours=round(max(age,0),1),replies=post['replies'],
-                lane=lane,score=min(100,score),skills=skills,category=post.get('category'),amount_mentions=amounts,
+                lane=lane,score=min(100,score),high_ticket=high_ticket,skills=skills,category=post.get('category'),amount_mentions=amounts,
                 timing=timing,signals=why,checks=flags,evidence=excerpt,text=body[:1800])
 
 def posted(post,age):

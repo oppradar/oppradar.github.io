@@ -161,6 +161,7 @@ article.seen h2{color:var(--body);font-weight:640}
 .price{text-align:right;font-size:1.08rem;letter-spacing:-.02em;font-weight:720;line-height:1.25;padding-top:3px;white-space:nowrap}
 .price small{font-weight:480;display:block;font-size:.82rem;color:var(--soft);letter-spacing:0;margin-top:5px}
 .price.unknown{color:var(--soft);font-size:.9rem;font-weight:540;white-space:normal;max-width:7em}
+.price .ticket{display:block;width:max-content;margin:0 0 5px auto;padding:2px 7px;border-radius:999px;font-size:.7rem;font-weight:640;letter-spacing:.02em;color:var(--ink,inherit);background:color-mix(in srgb,currentColor 9%,transparent);border:1px solid color-mix(in srgb,currentColor 22%,transparent)}
 .acts{display:flex;flex-direction:column;gap:2px;margin:-6px -6px 0 0}
 .bookmark,.close,.quick{width:36px;height:36px;border-radius:10px;color:var(--soft);transition:background .15s,color .15s,opacity .2s}
 .acts .quick{opacity:0}
@@ -400,7 +401,7 @@ article h2{font-size:1.06rem;margin-top:1px}article h2 .open{-webkit-line-clamp:
 .acts .quick:last-child{display:none}
 .tags{margin:0;gap:5px}.tags span{font-size:.76rem}
 .price{border-top:1px solid var(--rule);padding-top:10px;margin-top:2px;grid-column:1/-1;text-align:left;display:flex;gap:8px;align-items:baseline;font-size:1rem}
-.price small{margin-top:0;font-size:.8rem}.price.unknown{font-size:.86rem;max-width:none}
+.price small{margin-top:0;font-size:.8rem}.price.unknown{font-size:.86rem;max-width:none}.price .ticket{margin:0;order:-1}
 article.pipe .pipeSide{grid-column:1/-1;flex-direction:row;justify-content:space-between;align-items:center;border-top:1px solid var(--rule);padding-top:10px}
 article.pipe .pipeSide .price{border:0;padding:0;margin:0}
 .pipeHead div{width:100%}.pipeHead .primary,.pipeHead .ghost{flex:1}

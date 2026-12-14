@@ -161,6 +161,7 @@ function tags(p,full=false){
 function price(p){
   if(!p.amounts.length)return el('div','price unknown','Budget not stated');
   const n=el('div','price',money(p.amounts[0]));
+  if(p.high_ticket){n.classList.add('high');n.prepend(el('span','ticket','High ticket'))}
   n.append(el('small','',[p.currency,p.deadline?'Contract value':type(p)==='hourly'?'Per hour':'Project budget'].filter(Boolean).join(' · ')));
   return n;
 }
@@ -430,7 +431,8 @@ function sorted(items){
     }
     const [next]=items.splice(Math.max(0,i),1);seen.add(next.source);out.push(next);
   }
-  return out;
+  // High-ticket leads ($1,000+) come next, keeping the same mix within each group.
+  return [...out.filter(p=>p.posted),...out.filter(p=>!p.posted&&p.high_ticket),...out.filter(p=>!p.posted&&!p.high_ticket)];
 }
 function updateCounts(){
   const n=Object.values(pipe).filter(e=>e.stage&&e.stage!=='passed').length;

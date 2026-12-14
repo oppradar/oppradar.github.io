@@ -15,7 +15,7 @@ TOOLS={'Airtable':r'\bairtable\b','WordPress':r'\bwordpress\b','Webflow':r'\bweb
        'Notion':r'\bnotion\b','Slack':r'\bslack\b','Calendly':r'calendly','Supabase':r'supabase','Power Automate':r'power automate',
        'UiPath':r'uipath','Apollo':r'apollo\.io|\bapollo\b','Clay':r'clay\.com'}
 # Rough conversion for the budget filter only. Cards always show the original figures.
-TO_USD={'$':1,'usd':1,'us$':1,'£':1.27,'gbp':1.27,'€':1.08,'eur':1.08,'₹':0.012,'inr':0.012,'cad':0.73,'aud':0.65,'nzd':0.60}
+TO_USD={'$':1,'usd':1,'us$':1,'£':1.27,'gbp':1.27,'€':1.08,'eur':1.08,'₹':0.012,'inr':0.012,'cad':0.73,'aud':0.65,'nzd':0.60,'a$':0.65,'c$':0.73,'nz$':0.60}
 MARKETPLACES=('freelancer.com','upwork.com','fiverr.com','peopleperhour.com','contra.com')
 
 def budget_usd(amounts,code=''):
@@ -31,6 +31,25 @@ def budget_usd(amounts,code=''):
             value=float(num.replace(',',''))*(1000 if k else 1)*TO_USD.get((code or '').lower(),TO_USD[cur.group().lower()])
             best=value if best is None else max(best,value)
     return None if best is None else round(best)
+def budget_range(amounts,code=''):
+    """Lowest and highest figure of the largest stated project budget, in approximate US dollars.
+    Rates (per hour, per month) and figures without a currency give None."""
+    best=None
+    for a in amounts:
+        if re.search(r'/|\bper\b',a,re.I):
+            continue
+        cur=re.search(r'us\$|[$£€₹]|\b(?:usd|gbp|eur|inr|cad|aud|nzd)\b',a,re.I)
+        if not cur:
+            continue
+        rate=TO_USD.get((code or '').lower(),TO_USD.get(cur.group().lower(),1))
+        values=[float(n.replace(',',''))*(1000 if k else 1)*rate for n,k in re.findall(r'(\d[\d,]*(?:\.\d+)?)\s?([kK])?\b',a)]
+        if values and (best is None or max(values)>best[1]):
+            best=(min(values),max(values))
+    return None if best is None else (round(best[0]),round(best[1]))
+
+HIGH_TICKET_USD=1000  # midpoint of the stated budget, in approximate US dollars
+SMALL_USD=250         # stated budgets below this are dropped
+
 BADGES={'asking for recommendations':'Asking for recommendations','small business':'Small business','amount mentioned':'Budget stated','fast payment language':'Fast pay','urgent language':'Urgent',
         'bounded scope':'One-off','few replies':'Few replies'}
 CAUTIONS={'check bounty funding and acceptance':'Bounty: paid only if accepted','slow payment terms':'Slow payment terms',
@@ -96,8 +115,10 @@ def public(items,cfg):
             badges.insert(0,'Public tender')
         elif not market:
             badges.insert(0,'Direct request')
+        if p.get('high_ticket'):
+            badges.insert(0,'High ticket')
         out.append(dict(id=p['id'],marketplace=market,countries=p.get('countries',[]),budget_usd=budget_usd(p['amount_mentions'],p.get('currency')),currency=p.get('currency') or '',
-                        deadline=p.get('deadline'),
+                        deadline=p.get('deadline'),high_ticket=bool(p.get('high_ticket')),
                         tools=[k for k,v in TOOLS.items() if re.search(v,text)],title=p['title'],url=p['url'],source=p['source'].split(' / ')[0],
                         published=p['published'],score=p['score'],categories=[p['category']] if p.get('category') else p['skills'],  # first is the lead's section
                         amounts=p['amount_mentions'],timing=p['timing'],replies=p['replies'],
@@ -166,6 +187,8 @@ def publish(items,status,cfg,out):
               window_days=round(cfg['watch_hours']/24),count=len(rows),min_budget=site.get('min_budget_usd',0),
               healthy=status['healthy'],configured=status['configured'],sources=list(families.values()),
               last_success=max((f['success'] or 0 for f in feeds),default=0))
+    meta['high_ticket']=sum(p['high_ticket'] for p in rows)
+    meta['high_ticket_usd']=HIGH_TICKET_USD
     meta['feeds']=topic_feeds(rows,status,site_url(),title,out)
     post=post_settings(cfg)
     if post:
