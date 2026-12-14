@@ -238,6 +238,9 @@ class Workflow(unittest.TestCase):
         def listing(title,body):
             return rank.normal(dict(row(body),title=title,client_market='Australia',client_budget='$500 AUD'),src)
         for title,brief in [('Radio spot','Please ask listeners to visit our website.'),
+                            ('Lifestyle photography','I need photos of our staff for use on the website.'),
+                            ('Produce tutorial videos','I need a series of videos about AI tools.'),
+                            ('Brand awareness drive','Promote my landing page and increase clicks.'),
                             ('Grow my business','I need a social media manager for my website.'),
                             ('Build automated sorting machine','I need help with automation.'),
                             ('Classify tax expenses','I need accounting support, no automation.')]:
@@ -246,7 +249,9 @@ class Workflow(unittest.TestCase):
         self.assertIsNotNone(rank.assess(good,NOW,CFG))
         for title,brief in [('Wix website build with SEO','I need a Wix developer and SEO specialist to expand my website.'),
                             ('Finish my Wix website','I need help adding all of my services to the website.'),
-                            ('Upgrade OpenCart','I need help updating my OpenCart store.')]:
+                            ('Upgrade OpenCart','I need help updating my OpenCart store.'),
+                            ('Photography website','I need a website for my photography business.'),
+                            ('Local clothing brand','I need a new website for my clothing company.')]:
             self.assertIsNotNone(rank.assess(listing(title,brief),NOW,CFG))
         self.assertIsNotNone(rank.assess(listing('Automated machine learning workflow','I need automated reports from my CRM.'),NOW,CFG))
     def test_unique_feed_names(self):

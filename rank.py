@@ -10,7 +10,7 @@ SKILLS={
     'CRM & sales':r'customer relationship management|crm|odoo|hubspot|salesforce|gohighlevel|go ?high ?level|ghl|pipedrive|zoho|close\.io|follow.up (?:emails?|sequences?|automation)|lead (?:nurtur\w*|routing|follow.up)|booking (?:system|automation|bot)|appointment (?:booking|scheduling) (?:system|automation|bot)|email (?:sequences?|automation)|outreach automation|calendly',
     'AI agents & integrations':r'ai agents?|agentic|llms?|gpt\S*|openai|chatgpt|claude|anthropic|gemini|langchain|langgraph|llamaindex|crewai|rag|retrieval.augmented|knowledge base|vector (?:database|db|store)s?|embeddings?|fine.tun\w*|mcp|custom gpts?|ai (?:integration|automation|workflow|tool|solution|app|feature|system|model|development)s?|generative ai|gen ?ai',
     'Lead gen & scraping':r'scrap\w+|crawl\w+|lead (?:scrap\w*|discovery|enrichment|generation (?:tool|system|automation|bot))|enrich\w*|apollo\.io|clay\.com|phantombuster|linkedin automation|prospect\w* automation',
-    'Websites':r'web portals?|web ?sites?|landing pages?|web ?designers?|web design|web developers?|web development|web apps?|website designers?|wordpress|shopify|squarespace|wix|webflow|woocommerce|online booking|booking page|online store|ecommerce site|elementor|kajabi|bigcommerce|opencart|cubecart|magento|prestashop|drupal|joomla|gravity forms',
+    'Websites':r'web portals?|web ?sites?|landing pages?|web ?designers?|web design|web developers?|web development|web apps?|website designers?|wordpress|shopify|squarespace|wix|webflow|woocommerce|online booking|booking page|online store|e-?commerce site|elementor|kajabi|bigcommerce|opencart|cubecart|magento|prestashop|drupal|joomla|gravity forms',
     'Documents & data':r'(?:pdf|invoice|receipt|document|contract|form)s? (?:extract\w*|pars\w*|processing|automation|reader)|ocr|data extraction|report(?:ing)? automation|automated reports?|dashboard automation|spreadsheet automation|google sheets? automation'
 }
 MANUAL=r'\b(?:data entry|retyp\w*|copy[ -]paste|virtual assistant|cold call\w*|telemarket\w*|appointment setters?|sales reps?|setters?|ugc|voice ?over|voice actors?|video edit\w*|logo|graphic design\w*|ai training|conversation partner|annotat\w+|data labell?ing|promo video|video (?:production|creation)|animation)\b'
@@ -86,6 +86,12 @@ NEGATED=re.compile(r"\b(?:do not|don.t|no|without|avoid|never|must not|cannot)\s
 SOCIAL_OFFER=re.compile(r'\b(?:you need|need a website\?|why (?:do |does )?(?:you|every)|available now|i can (?:help|build)|i offer|accepting (?:new )?clients|check out my|limited (?:slots|offer)|we provide|our team can|our solution|seeking clients|now booking)\b')
 PROJECT=re.compile(r'\b(?:hire|build|implement|looking for|set ?up|fix|launch|redesign|one.off|scope|consultant|contractor|project|freelanc\w*|recommend|workflow|process automation|need (?:a|an|to|some|help)|my (?:business|company)|our (?:company|business)|fixed.price)\b')
 
+# A client may need content for an existing site, or use AI to make that content.
+# In those cases require evidence of an actual software deliverable.
+BUILD_SCOPE=re.compile(r'\b(?:'+SKILLS['Websites']+r'|web ?pages?|e-?commerce|storefront|portals?|hosting|site|integration|api|automations?|automate|workflow|software development|plugin|crm|chatbot|dashboard|platform|saas|app|system)\b')
+BUILD_ACTION=re.compile(r'\b(?:build|design|develop|create|improve|migrate|fix|upgrade|redesign|implement|launch|maintain|set up|need|want)\w*\b[^.!?]{0,45}\b(?:website|web app|online store|shopify store|landing page|e-?commerce site|web portal|automated workflow|crm system)\b')
+MEDIA_TASK=re.compile(r'\b(?:photography|photoshoot|photo shoot|stock photos|videos?|videography|podcasts?|illustration|animation|editing|copywriting|content creation|voiceover|(?:generate|provide|deliver) (?:\w+ ){0,4}leads)\b')
+
 def relevant(head,words,kind):
     if re.search(r'\b(?:flyer distribution|hand out flyers|(?:industrial|rod|mill|mechanical) feeder|(?:automated|automatic) (?:[\w-]+ ){0,3}machine(?! learning)|ai trainers?|youtube editing|faceless youtube|business partner wanted|(?:cto|coo|chief technology officer) (?:for|wanted|needed)|(?:engineer|developer) (?:for|to join) (?:our |a )?growing team|free (?:open.source )?(?:workflow|template|tutorial)|tor browser|ai mentor for)\b',head):
         return False
@@ -93,6 +99,8 @@ def relevant(head,words,kind):
         return False
     # A website can be the advertising destination, not the requested work.
     if kind=='freelancer':
+        if MEDIA_TASK.search(head) and not BUILD_SCOPE.search(head):
+            return False
         if re.search(r'\b(?:live coaching|website artwork|sales boost|radio (?:ad|spot|commercial)|psa radio|tax expenses|teach me|trading (?:bot|strategy)|ninjatrader|training traffic|social media management|influencer campaign)\b',head):
             return False
         if not TECH_TASK.search(head) and re.search(r'\b(?:digital marketing (?:and growth|specialist|expert)|performance marketing|seo specialist|social media manager|amazon fba|increase (?:my|our|the) website traffic|traffic to my landing page)\b',words[:350]):
@@ -177,6 +185,9 @@ def assess(post,now,cfg):
     if not (post['board'] or gh or asking or re.search(BUY,t) or re.search(r'\[(task|hiring)\]',t)):
         return None
     skills=[k for k,v in SKILLS.items() if re.search(r'\b(?:'+v+r')\b',words)]
+    if post['kind']=='freelancer' and skills==['Websites'] and not BUILD_SCOPE.search(head):
+        if not BUILD_ACTION.search(words) and not re.search(r'\b(?:migration|full.stack|php|laravel|front.end|back.end|web hosting|domain name|web developer|site migration)\b',words):
+            return None
     if post['source']=='Bubble' and re.search(r'\b(?:my app|finishing app|build an app|help with (?:an |the )?app)\b',words) and not skills:
         skills=['Websites']
     if re.search(OFFTOPIC,head) and not re.search(r'\b(?:build|develop\w*|redesign|automat\w*|chatbot|crm|integrat\w*|app|platform|portal|workflow)\b',head):
