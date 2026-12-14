@@ -196,6 +196,8 @@ def publish(items,status,cfg,out):
     meta['high_ticket']=sum(p['high_ticket'] for p in rows)
     meta['high_ticket_usd']=HIGH_TICKET_USD
     meta['feeds']=topic_feeds(rows,status,site_url(),title,out)
+    if status.get('signals'):
+        meta['signals']=dict(count=status['signals']['count'],sources=status['signals']['sources'])
     post=post_settings(cfg)
     if post:
         meta['post']=post

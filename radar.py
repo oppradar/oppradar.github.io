@@ -14,6 +14,7 @@ import time
 from urllib.parse import urlsplit
 from collections import defaultdict
 
+import signals
 import sources
 import publish
 from sources import iso,epoch
@@ -271,6 +272,13 @@ def report(db,folder,cfg,now,errors=0,demo=False,site=None):
     payload=dump(dict(status=status,items=items)).replace('<',r'\u003c').replace('>',r'\u003e').replace('&',r'\u0026')
     save(out/'index.html',(ROOT/'dashboard.html').read_text(encoding='utf8').replace('/*PAYLOAD*/',payload))
     print(iso(now),stats,'| successful queries',healthy,'/',len(names),'|',out/'index.html',flush=True)
+    if site and os.getenv('RADAR_NEW_BUSINESSES')=='1':
+        try:
+            # A separate cold-call list of newly opened businesses. It never enters the lead feed.
+            # Set only by the update workflow, so tests and local runs stay offline.
+            status['signals']=signals.build(db,site,now)
+        except Exception as err:
+            print('New businesses skipped:',err,flush=True)
     if site:
         publish.publish(items,status,cfg,site)
     return healthy

@@ -99,7 +99,7 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden){visit.at=D
 const isNew=p=>baseline>0&&Date.parse(p.published)>baseline;
 
 // ---------- Lead helpers ----------
-const lanes={all:'All',switchyard:'Posted on Switchyard',direct:'Direct',market:'Marketplaces',tender:'Tenders'};
+const lanes={all:'All',switchyard:'Posted on Switchyard',direct:'Direct',market:'Marketplaces',tender:'Tenders',opened:'New businesses'};
 const lane=p=>p.posted?'switchyard':p.deadline?'tender':p.marketplace?'market':'direct';
 // Projects businesses posted on Switchyard. Agencies reply by email; Switchyard forwards the first few.
 const post=data.meta.post||null;
@@ -471,10 +471,11 @@ function render(){
   current=results;
   const nav=$('#lanes');nav.replaceChildren();
   for(const [k,v] of Object.entries(lanes)){
-    const count=k==='all'?all.length:all.filter(p=>lane(p)===k).length;
-    if((k==='tender'&&!data.items.some(p=>p.deadline)||k==='switchyard'&&!data.items.some(p=>p.posted))&&state.lane!==k)continue;
+    const count=k==='opened'?(data.meta.signals?.count||0):k==='all'?all.length:all.filter(p=>lane(p)===k).length;
+    if((k==='tender'&&!data.items.some(p=>p.deadline)||k==='switchyard'&&!data.items.some(p=>p.posted)||k==='opened'&&!data.meta.signals)&&state.lane!==k)continue;
     const b=button(v,()=>{state.lane=k;change()});b.append(el('span','',count));b.setAttribute('aria-pressed',state.lane===k);nav.append(b);
   }
+  if(state.lane==='opened'){renderOpened();renderRail();return}
   const box=$('#hideSmall'),min=data.meta.min_budget;
   const hiddenSmall=state.all?0:filtered('small').filter(p=>small(p)&&(state.lane==='all'||lane(p)===state.lane)).length;
   box.hidden=!min;box.querySelector('input').checked=!state.all;
@@ -499,6 +500,57 @@ function render(){
     empty.append(el('h2','','No matching leads'),el('p','',state.fresh?'Nothing new since your last visit matches these filters yet.':hiddenSmall?hiddenSmall+(hiddenSmall===1?' job under $':' jobs under $')+min.toLocaleString('en-US')+' '+(hiddenSmall===1?'is':'are')+' hidden. Untick the box above to show '+(hiddenSmall===1?'it':'them')+'.':'Try another category or widen your filters.'),button('Browse all leads',reset,'primary'));list.append(empty);
   }
   renderRail();
+}
+// ---------- New businesses ----------
+// A separate cold-call list from official open data: businesses that have just opened.
+// They are not requests for work, so they never mix with leads or their counts.
+let opened=null,openedLoading=false;
+async function loadOpened(){
+  if(opened||openedLoading)return;openedLoading=true;
+  try{
+    const r=await fetch('signals.json?t='+Date.parse(data.meta.generated),{signal:AbortSignal.timeout(20000)});
+    if(r.ok)opened=await r.json();
+  }catch{ /* shown as unavailable below */ }
+  openedLoading=false;opened=opened||{meta:{sources:[]},items:[]};
+  if(state.lane==='opened')render();
+}
+function openedCard(b,i){
+  const art=el('article','lead opened'),tile=el('div','tile web');
+  art.style.setProperty('--i',Math.min(i,14));tile.append(icon('pin'));
+  const copy=el('div','copy'),m=el('div','meta');
+  m.append(el('span','direct','New business'),el('span','src',b.source),el('span','',b.place));
+  if(b.started){const t=el('span','time','opened '+new Date(b.started+'T12:00:00Z').toLocaleDateString('en-GB',{day:'numeric',month:'short'}));m.append(t)}
+  else m.append(el('span','time','awaiting first inspection'));
+  const title=el('h2');title.append(link(b.name,b.url,'open'));
+  const tg=el('div','tags');for(const t of [b.type,b.detail].filter(Boolean))tg.append(el('span','',t));
+  copy.append(m,title,el('p','snippet','Pitch: '+b.pitch),tg);
+  const acts=el('div','acts');
+  const find=link('','https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(b.name+' '+b.place),'quick','search');
+  find.title=find.ariaLabel='Find phone number and website · '+b.name;
+  const rec=link('',b.url,'quick','ext');rec.title=rec.ariaLabel='Official record · '+b.name;
+  acts.append(find,rec);art.append(tile,copy,el('div','price unknown',b.country==='UK'?'UK':'US'),acts);
+  return art;
+}
+function renderOpened(){
+  $('#cats').replaceChildren();$('#hideSmall').hidden=true;$('#newOnly').hidden=true;$('#active').replaceChildren();
+  const list=$('#list');
+  if(!opened){loadOpened();$('#count').textContent='Loading new businesses…';list.replaceChildren();$('#more').hidden=true;return}
+  const q=(state.q||'').toLowerCase();
+  // Alternate sources so both countries show on the first screen.
+  const groups={};for(const b of opened.items)(groups[b.source]=groups[b.source]||[]).push(b);
+  const mixed=[],lists=Object.values(groups);
+  for(let i=0;lists.some(g=>i<g.length);i++)for(const g of lists)if(i<g.length)mixed.push(g[i]);
+  const rows=mixed.filter(b=>(!state.region||b.country===state.region)&&(!q||(b.name+' '+b.type+' '+b.place+' '+(b.detail||'')).toLowerCase().includes(q)));
+  $('#count').textContent=rows.length.toLocaleString('en-GB')+' new businesses';
+  const head=el('div','openedHead');
+  const note=el('p','','Businesses that opened in the last '+(opened.meta.window_days||14)+' days, from official records. These are not job requests: they are people to call with an offer. Search the name to find their number.');
+  const credits=el('p','');credits.append('Data: ');
+  (opened.meta.sources||[]).forEach((s,i)=>{if(i)credits.append(' · ');credits.append(link(s.credit,s.licence))});
+  head.append(note);if(opened.meta.sources?.length)head.append(credits);
+  list.replaceChildren(head,...rows.slice(0,size).map(openedCard));
+  $('#more').hidden=rows.length<=size;
+  $('#more').textContent='Show more ('+(rows.length-Math.min(size,rows.length)).toLocaleString('en-GB')+' left)';
+  if(!rows.length)list.append(el('div','empty',opened.items.length?'No new businesses match these filters.':'New businesses are not available right now.'));
 }
 function pipeEntries(){
   return Object.entries(pipe).map(([id,e])=>({id,...e,p:byId.get(id),s:byId.get(id)?snap(byId.get(id)):e.snap})).filter(e=>e.s&&e.stage);
