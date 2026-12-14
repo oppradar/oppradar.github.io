@@ -54,6 +54,12 @@ def jobs(cfg,now):
             if kind == 'tenders':
                 endpoint = 'https://www.contractsfinder.service.gov.uk/Published/Notices/OCDS/Search?' + url.urlencode(dict(
                     publishedFrom=since[:-1],publishedTo=iso(now)[:-1],stages='tender',limit=100))
+            elif kind == 'findtender':
+                # UK Find a Tender OCDS API. Each entry reads one 3-hour slice of recent updates,
+                # so a day of notices is covered every run without paging.
+                start=int(phrase)
+                endpoint = 'https://www.find-tender.service.gov.uk/api/1.0/ocdsReleasePackages?' + url.urlencode(dict(
+                    limit=100,updatedFrom=iso(now-(start+3)*3600)[:-1],updatedTo=iso(now-start*3600)[:-1]))
             elif kind == 'github':
                 endpoint = 'https://api.github.com/search/issues?' + url.urlencode(dict(
                     q='is:issue is:open no:assignee created:>='+since[:10]+' '+phrase,
@@ -323,6 +329,9 @@ def posted_jobs(data,s):
                    posted=dict(ref=ref,business=business,town=town,timescale=row.get('timescale','')[:40],cap=cap,
                                skills=[x for x,_ in needs if x]))
 
+# Tender titles that describe agency work: websites, CRMs, chatbots, apps and automation.
+TENDER_SCOPE=re.compile(r'\b(?:website|web ?site|web design|web development|web portal|crm|customer relationship management|chatbot|voice assistant|conversational ai|ai conversation\w*|llm|large language model|workflow automation|digital forms?|booking system|client portal|customer portal|mobile app\w*|app development|digital platform)\b',re.I)
+
 def parse(s,data):
     kind=s['kind']
     if kind=='rss':
@@ -359,6 +368,24 @@ def parse(s,data):
             eligible=(t.get('suitability') or {}).get('sme') is True and t.get('procurementMethod')=='open'
             yield dict(title=t['title'],text=t.get('description',''),url=link,published=t.get('datePublished') or release['date'],
                        inactive=not eligible or t.get('status')!='active',deadline=end,client_budget=budget,currency='GBP',client_market='United Kingdom')
+    elif kind=='findtender':
+        for release in obj.get('releases') or []:
+            tags=release.get('tag') or []
+            tags=[tags] if isinstance(tags,str) else tags
+            if not {'tender','tenderUpdate'} & set(tags):
+                continue
+            t=release.get('tender') or {}
+            if not TENDER_SCOPE.search(t.get('title','')):
+                continue
+            ident=str(release.get('id',''))
+            end=(t.get('tenderPeriod') or {}).get('endDate')
+            if not re.fullmatch(r'\d{6}-\d{4}',ident) or not end:
+                continue
+            value=t.get('value') or {}
+            budget=('£'+format(value['amount'],',.0f')) if value.get('currency')=='GBP' and (value.get('amount') or 0)>0 else ''
+            yield dict(title=t['title'],text=t.get('description',''),url='https://www.find-tender.service.gov.uk/Notice/'+ident,
+                       published=t.get('datePublished') or release['date'],inactive=t.get('status') not in (None,'active'),
+                       deadline=end,client_budget=budget,currency='GBP',client_market='United Kingdom')
     elif kind=='forum':
         root='https://'+url.urlsplit(s['url']).netloc
         for t in obj['topic_list']['topics']:

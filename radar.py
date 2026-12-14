@@ -235,10 +235,16 @@ def ranked(db,cfg,now):
     records.sort(key=lambda a:(a[0]['stage']=='new',LANES.index(a[0]['lane']),-a[0]['score'],a[0]['age_hours']))
     seen=set()
     out=[]
-    official={(p['title'].casefold(),p['deadline'][:10]) for p,_ in records
-              if p['source']=='Contracts Finder' and p.get('deadline')}
+    # The same notice can appear on several tender services: keep the most official copy.
+    order={'Contracts Finder':0,'Find a Tender':1,'FreeTender':2}
+    def notice(p):
+        return (re.sub(r'[^a-z0-9]+',' ',p['title'].casefold()).strip(),p['deadline'][:10])
+    official={}
+    for p,_ in records:
+        if p['source'] in order and p.get('deadline'):
+            official[notice(p)]=min(official.get(notice(p),9),order[p['source']])
     for item,fp in records:
-        if item['source']=='FreeTender' and (item['title'].casefold(),item['deadline'][:10]) in official:
+        if item['source'] in order and item.get('deadline') and official[notice(item)]<order[item['source']]:
             continue
         if fp in seen: continue
         seen.add(fp)

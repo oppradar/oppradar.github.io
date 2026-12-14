@@ -170,6 +170,21 @@ class Readers(unittest.TestCase):
         self.assertIn('query=&',urls[0])
         self.assertIn('offset=100',urls[1])
         self.assertTrue(all(u.startswith('https://www.freelancer.com/api/') for u in urls))
+    def test_find_a_tender(self):
+        s=next(x for x in CFG['sources'] if x['kind']=='findtender')
+        urls=[u for n,src,u in sources.jobs(dict(CFG,sources=[s]),NOW)]
+        self.assertEqual(len(urls),8)
+        self.assertTrue(all(u.startswith('https://www.find-tender.service.gov.uk/api/1.0/ocdsReleasePackages?') for u in urls))
+        tender=dict(title='Lowestoft Town Hall Website Design and Development',description='The council needs a new website built and hosted.',status='active',
+                    datePublished='2026-12-13T09:00:00Z',tenderPeriod=dict(endDate='2027-01-12T12:00:00Z'),value=dict(amount=20000,currency='GBP'))
+        data=json.dumps(dict(releases=[dict(id='118200-2026',date='2026-12-13T09:00:00Z',tag=['tender'],tender=tender),
+            dict(id='118201-2026',date='2026-12-13T09:00:00Z',tag=['award','contract'],tender=dict(tender,title='Website award')),
+            dict(id='118202-2026',date='2026-12-13T09:00:00Z',tag=['tender'],tender=dict(tender,title='Construction works for houses'))])).encode()
+        rows=list(sources.parse(s,data))
+        self.assertEqual([r['url'] for r in rows],['https://www.find-tender.service.gov.uk/Notice/118200-2026'])
+        self.assertEqual((rows[0]['client_budget'],rows[0]['client_market'],rows[0]['inactive']),('£20,000','United Kingdom',False))
+        lead=rank.assess(rank.normal(rows[0],s),NOW,CFG)
+        self.assertEqual((lead['countries'],lead['high_ticket'],lead['skills'][0]),(['UK'],True,'Websites'))
     def test_peopleperhour_page(self):
         def job(i,country,state='open',posted='2026-12-13 18:30:00'):
             return {str(i):dict(attributes=dict(proj_id=i,title=f'Website for my bakery {i}',proj_desc='Need a simple website with an order form.',
@@ -360,6 +375,15 @@ class Workflow(unittest.TestCase):
     def test_unique_feed_names(self):
         names=[name for name,_,_ in sources.jobs(CFG,NOW)]
         self.assertEqual(len(set(names)),len(names))
+    def test_same_notice_on_several_tender_services(self):
+        base=dict(title='Lowestoft Town Hall Website Design and Development',text='The council needs a new website built and hosted. Budget £20,000.',
+                  published=sources.iso(NOW-3600),deadline='2027-01-12T12:00:00Z',client_budget='£20,000',currency='GBP',client_market='United Kingdom')
+        cf=dict(name='Contracts Finder',kind='tenders',buyer_board=True)
+        fts=dict(name='Find a Tender',kind='findtender',buyer_board=True)
+        radar.ingest(self.db,[dict(base,url='https://www.find-tender.service.gov.uk/Notice/118200-2026')],fts,NOW,CFG)
+        self.assertEqual([p['source'] for p in radar.ranked(self.db,CFG,NOW)],['Find a Tender'])
+        radar.ingest(self.db,[dict(base,title=base['title']+'.',text='Website design, build and hosting for the town hall, with a content system. Budget £20,000.',url='https://www.contractsfinder.service.gov.uk/Notice/abc')],cf,NOW,CFG)
+        self.assertEqual([p['source'] for p in radar.ranked(self.db,CFG,NOW)],['Contracts Finder'])
     def test_tender_scope_and_expiry(self):
         src=dict(kind='tenders',name='Contracts Finder',buyer_board=True)
         t=dict(id='1',status='active',title='Customer relationship management platform',

@@ -95,6 +95,8 @@ HOURLY=re.compile(r'(?:[$£€]|\b(?:usd|gbp|eur|cad|aud|nzd) ?)\d[\d,.]*(?:\s?(
 # Agencies, consultancies and large companies that post repeat listings or recruit through them.
 REPEAT_POSTER=re.compile(r"\b(?:merkle|mercor|accenture|deloitte|cognizant|infosys|wipro|capgemini|randstad|robert half|teksystems|insight global|toptal|turing\.com|remotasks|data ?annotation(?:\.tech)?|alignerr|crossover|andela|micro1|braintrust|kforce|aerotek|apex systems|hays|adecco|manpower)\b")
 
+TENDER_KINDS=('tenders','freetender','findtender')  # public procurement notices
+
 def normal(row,s):
     link=canonical(row['url'])
     body=clean(row.get('text'))
@@ -208,7 +210,7 @@ def assess(post,now,cfg):
         return None
     # One-off projects only: no contract, staffing, hourly or retainer roles, and no repeat agency posters.
     # Public tenders are fixed procurements, so their contract wording is expected.
-    if post['kind'] not in ('tenders','freetender'):
+    if post['kind'] not in TENDER_KINDS:
         if ROLE.search(t) or REPEAT_POSTER.search(t) or HOURLY.search(t) or '/hr' in (post.get('client_budget') or ''):
             return None
     if not english(words) or re.search(NONTARGET_MONEY,t):
@@ -222,7 +224,7 @@ def assess(post,now,cfg):
             return None  # a truncated legacy row cannot establish the buyer's market
     if post['kind']=='tenders':
         where=['UK']
-    if post['kind']=='freetender':
+    if post['kind'] in ('freetender','findtender'):
         where=[MARKET_CODES[post['client_market']]]
     if not where and re.search(FOREIGN,words):
         return None
@@ -261,7 +263,7 @@ def assess(post,now,cfg):
         amounts=[m.group().strip() for m in MONEY.finditer(market_budget)][:1]
         code=re.search(r'\b(USD|GBP|CAD|AUD|NZD|EUR)\b',market_budget)
         if code: currency=code[1]
-    if post['kind'] in ('tenders','freetender'): amounts=[post['client_budget']] if post.get('client_budget') else []
+    if post['kind'] in TENDER_KINDS: amounts=[post['client_budget']] if post.get('client_budget') else []
     # Budget size: drop small jobs, mark high-ticket ones. The midpoint of a range is used,
     # so "$250 - $750" counts as $500 and "$750 - $1,500" as $1,125.
     span=budget_range(amounts,currency)
@@ -376,7 +378,7 @@ def posted(post,age):
 def fingerprint(post):
     # Do not collapse unrelated short titles or different comments with similar headings.
     text=' '.join((post['text'] or post['title']).casefold().split())
-    if post.get('kind')=='freetender':
+    if post.get('kind') in ('freetender','findtender'):
         # Match identical notices even if two feeds give different links.
         return ('tender',post['title'].casefold(),text,post['deadline'][:10])
     if post.get('kind') in ('freelancer','pph'):
