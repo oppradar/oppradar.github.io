@@ -217,7 +217,7 @@ body.piping #cats,body.piping .tools{display:none}
 .toolCloud{display:flex;flex-wrap:wrap;gap:6px}
 .tool{font-size:.82rem;font-weight:580;padding:4px 9px;border-radius:8px;background:var(--chip);gap:6px}
 .tool b{font-size:.74rem;color:var(--soft)}
-.follow p{margin-bottom:10px}
+
 .feedRow{justify-content:space-between;gap:8px;padding:6px 0;border-top:1px solid var(--rule)}
 .feedRow a{display:flex;align-items:center;gap:8px;font-weight:620;font-size:.9rem}
 .feedRow a svg{width:16px;height:16px;color:var(--accent)}

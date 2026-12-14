@@ -76,6 +76,9 @@ jobs:
       - name: New businesses
         continue-on-error: true
         timeout-minutes: 3
+        env:
+          # Read only by signals.py, and only sent to Companies House's API.
+          COMPANIES_HOUSE_API_KEY: ${{ secrets.COMPANIES_HOUSE_API_KEY }}
         run: python3 -u signals.py --data data --out public
 
       # Static key: the binary and the model download only happen on a cache miss.

@@ -118,7 +118,7 @@ class NewBusinesses(unittest.TestCase):
             finally:
                 signals.SOURCES = old
             self.assertEqual(meta['count'], 1)
-            self.assertEqual(json.loads((Path(tmp) / 'signals.json').read_text())['items'][0]['name'], 'Kamu')
+            self.assertEqual(json.loads((Path(tmp) / 'signals.json').read_text())['items'][0]['n'], 'Kamu')
             self.assertFalse((Path(tmp) / 'feed.json').exists())
 
     def test_chicago_disclaimer_is_in_the_published_page_when_chicago_is_a_source(self):
@@ -140,6 +140,46 @@ class NewBusinesses(unittest.TestCase):
             body = (Path(tmp) / 'signals.json').read_text(encoding='utf8')
             self.assertIn(signals.CHICAGO_DISCLAIMER, body)
             self.assertIn('Omakai Sushi', body)
+
+    def test_companies_house_needs_the_key_and_keeps_trading_companies_only(self):
+        import os
+        from unittest.mock import patch
+        self.assertIsNone(signals.companies_house(NOW, fetch=lambda u, h: b'{}', sleep=lambda s: None))
+        office = dict(address_line_1='1 High Street', locality='Leeds', postal_code='LS1 4AP')
+        items = [dict(company_name='LEEDS PIZZA CO LTD', company_number='16000001', sic_codes=['56103'], date_of_creation='2026-12-12', registered_office_address=office),
+                 dict(company_name='ACME HOLDINGS LTD', company_number='16000002', sic_codes=['64209'], date_of_creation='2026-12-12', registered_office_address=office),
+                 dict(company_name='JANE SMITH LTD', company_number='16000003', sic_codes=['82990'], date_of_creation='2026-12-12', registered_office_address=office),
+                 dict(company_name='NORTHERN LETS LTD', company_number='16000004', sic_codes=['68209'], date_of_creation='2026-12-12', registered_office_address=office),
+                 dict(company_name='BRIGHT SMILE CLEANING LTD', company_number='16000005', sic_codes=['82990'], date_of_creation='2026-12-12', registered_office_address=office)]
+        calls = []
+        def fetch(u, h):
+            calls.append((u, h))
+            return json.dumps(dict(items=items if len(calls) == 1 else [])).encode()
+        with patch.dict(os.environ, {'COMPANIES_HOUSE_API_KEY': 'test-key'}):
+            got = signals.companies_house(NOW, fetch=fetch, sleep=lambda s: None)
+        self.assertEqual([(b['name'], b['type']) for b in got], [('Leeds Pizza Co Ltd', 'Takeaway'), ('Bright Smile Cleaning Ltd', 'Cleaning or home services')])
+        self.assertEqual(got[0]['place'], 'Leeds, LS1')
+        self.assertEqual(got[0]['url'], 'https://find-and-update.company-information.service.gov.uk/company/16000001')
+        self.assertTrue(calls[0][0].startswith('https://api.company-information.service.gov.uk/advanced-search/companies?'))
+        self.assertTrue(calls[0][1]['Authorization'].startswith('Basic '))
+        self.assertEqual(len(calls), signals.WINDOW_DAYS + 1)
+        self.assertNotIn('High Street', json.dumps(got))
+
+    def test_texas_sole_owners_trading_under_their_own_name_are_left_out(self):
+        rows = [dict(taxpayer_number='1', outlet_number='1', outlet_name='INDIAN CATERING COMPANY', taxpayer_name='SHEIK DAWOOD SHARFUTHEEN', taxpayer_organization_type='IS', outlet_city='HOUSTON', outlet_zip_code='77001', outlet_naics_code='722320', outlet_permit_issue_date='2026-12-11T00:00:00.000'),
+                dict(taxpayer_number='2', outlet_number='1', outlet_name="JONATHON YAWN- JD'S GUITAR GEAR", taxpayer_name='JONATHON DERRILL YAWN', taxpayer_organization_type='IS', outlet_city='WINNIE', outlet_naics_code='451140'),
+                dict(taxpayer_number='3', outlet_number='1', outlet_name='ARMANDINA AURORA SANTIBANEZ', taxpayer_name='ARMANDINA AURORA SANTIBANEZ', taxpayer_organization_type='IS', outlet_city='BROWNSVILLE')]
+        got = signals.texas_sales(NOW, fetch=lambda u: json.dumps(rows).encode())
+        self.assertEqual([(b['name'], b['type'], b['place']) for b in got], [('Indian Catering Company', 'Caterer', 'Houston, TX 77001')])
+        self.assertNotIn('Sheik', json.dumps(got))
+
+    def test_registers_only_ask_for_safe_columns(self):
+        seen = []
+        for run in (signals.new_york, signals.colorado, signals.oregon, signals.connecticut, signals.texas_sales, signals.new_york_liquor, signals.texas_liquor):
+            run(NOW, fetch=lambda u: seen.append(u) or b'[]')
+        for u in seen:
+            select = dict(__import__('urllib.parse').parse.parse_qsl(u.split('?', 1)[1]))['$select']
+            self.assertNotRegex(select, r'address|phone|email|first|last|principal(?!city|zip)|agent|filer|sop_')
 
 
 if __name__ == '__main__':

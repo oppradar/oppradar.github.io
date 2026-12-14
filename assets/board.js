@@ -473,7 +473,7 @@ function render(){
   for(const [k,v] of Object.entries(lanes)){
     const count=k==='opened'?(data.meta.signals?.count||0):k==='all'?all.length:all.filter(p=>lane(p)===k).length;
     if((k==='tender'&&!data.items.some(p=>p.deadline)||k==='switchyard'&&!data.items.some(p=>p.posted)||k==='opened'&&!data.meta.signals)&&state.lane!==k)continue;
-    const b=button(v,()=>{state.lane=k;change()});b.append(el('span','',count));b.setAttribute('aria-pressed',state.lane===k);nav.append(b);
+    const b=button(v,()=>{if((k==='opened')!==(state.lane==='opened'))state.cat='';state.lane=k;change()});b.append(el('span','',count));b.setAttribute('aria-pressed',state.lane===k);nav.append(b);
   }
   if(state.lane==='opened'){renderOpened();renderRail();return}
   const box=$('#hideSmall'),min=data.meta.min_budget;
@@ -512,7 +512,12 @@ async function loadOpened(){
   if(opened||openedLoading)return;openedLoading=true;
   try{
     const r=await fetch('signals.json?t='+Date.parse(data.meta.generated),{signal:AbortSignal.timeout(20000)});
-    if(r.ok)opened=await r.json();
+    if(r.ok){
+      // Compact rows: n name, t type, p place, c country, s source, d opened, u own link, x detail.
+      const raw=await r.json(),src=raw.meta.sources||[],types=raw.meta.types||{};
+      opened={meta:raw.meta,items:raw.items.map(r=>({name:r.n,type:r.t,place:r.p,country:r.c,source:src[r.s]?.name||'',started:r.d||'',
+        url:r.u||src[r.s]?.url||'',detail:r.x||'',pitch:types[r.t]||'',key:(r.n+' '+r.t+' '+r.p+' '+(r.x||'')).toLowerCase()}))};
+    }
   }catch{ /* shown as unavailable below */ }
   openedLoading=false;opened=opened||{meta:{sources:[]},items:[]};
   if(state.lane==='opened')render();
@@ -531,20 +536,27 @@ function openedCard(b,i){
   const find=link('','https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(b.name+' '+b.place),'quick','search');
   find.title=find.ariaLabel='Find phone number and website · '+b.name;
   const rec=link('',b.url,'quick','ext');rec.title=rec.ariaLabel='Official record · '+b.name;
-  acts.append(find,rec);art.append(tile,copy,el('div','price unknown',b.country==='UK'?'UK':'US'),acts);
+  acts.append(find,rec);art.append(tile,copy,el('div','price unknown',b.country),acts);
   return art;
 }
 function renderOpened(){
-  $('#cats').replaceChildren();$('#hideSmall').hidden=true;$('#newOnly').hidden=true;$('#active').replaceChildren();
+  $('#hideSmall').hidden=true;$('#newOnly').hidden=true;$('#active').replaceChildren();
   const list=$('#list');
-  if(!opened){loadOpened();$('#count').textContent='Loading new businesses…';list.replaceChildren();$('#more').hidden=true;return}
+  if(!opened){$('#cats').replaceChildren();loadOpened();$('#count').textContent='Loading new businesses…';list.replaceChildren();$('#more').hidden=true;return}
   const q=(state.q||'').toLowerCase();
   // Alternate sources so both countries show on the first screen.
   const shown=(opened.items||[]).filter(b=>b.source!=='Chicago Data Portal'||chicagoAllowed(opened.meta));
   const groups={};for(const b of shown)(groups[b.source]=groups[b.source]||[]).push(b);
   const mixed=[],lists=Object.values(groups);
   for(let i=0;lists.some(g=>i<g.length);i++)for(const g of lists)if(i<g.length)mixed.push(g[i]);
-  const rows=mixed.filter(b=>(!state.region||b.country===state.region)&&(!q||(b.name+' '+b.type+' '+b.place+' '+(b.detail||'')).toLowerCase().includes(q)));
+  const pool=mixed.filter(b=>(!state.region||b.country===state.region)&&(!q||b.key.includes(q)));
+  // Chips by kind of business, so a caller can work one trade at a time. state.cat holds the chosen kind.
+  const counts={};for(const b of pool)counts[b.type]=(counts[b.type]||0)+1;
+  const kinds=Object.keys(counts).sort((a,b)=>counts[b]-counts[a]);
+  if(state.cat&&!counts[state.cat])kinds.push(state.cat);
+  const chip=(key,label,n)=>{const c=button('',()=>{state.cat=state.cat===key?'':key;change()},'chip');c.append(icon(key?'pin':'grid'),el('span','',label),el('b','',n.toLocaleString('en-GB')));c.setAttribute('aria-pressed',state.cat===key);return c};
+  $('#cats').replaceChildren(chip('','All kinds',pool.length),...kinds.slice(0,24).map(k=>chip(k,k,counts[k]||0)));
+  const rows=state.cat?pool.filter(b=>b.type===state.cat):pool;
   $('#count').textContent=rows.length.toLocaleString('en-GB')+' new businesses';
   const head=el('div','openedHead');
   const note=el('p','','Businesses that opened in the last '+(opened.meta.window_days||14)+' days, from official records. These are not job requests: they are people to call with an offer. Search the name to find their number.');
@@ -652,18 +664,6 @@ function renderRail(){
   $('#toolsUsed').replaceChildren(...Object.entries(tc).sort((a,b)=>b[1]-a[1]).slice(0,12).map(([t,n])=>{
     const b=button('',()=>{state.q=t;state.view='';change();scrollToList()},'tool');b.append(t,el('b','',n));return b;
   }));
-  // Feeds that match the current view
-  const feeds=data.meta.feeds||[],want=[];
-  if(state.cat)want.push(feeds.find(f=>f.kind==='category'&&f.name===state.cat));
-  if(state.region&&state.region!=='unknown')want.push(feeds.find(f=>f.kind==='market'&&f.name===state.region));
-  want.push(feeds.find(f=>f.kind==='all')||{name:'All leads',href:'feed.xml',kind:'all'});
-  const fl=$('#feedLinks');fl.replaceChildren();
-  for(const f of want.filter(Boolean)){
-    const row=el('div','feedRow'),url=new URL(f.href,location.href).href;
-    const a=el('a','',f.kind==='all'?'All leads':f.name);a.href=f.href;a.prepend(icon('rss'));
-    row.append(a,button('',async()=>{try{await navigator.clipboard.writeText(url);toast('Feed address copied')}catch{window.prompt('Copy the feed address',url)}},'quick','copy'));
-    row.lastChild.title=row.lastChild.ariaLabel='Copy feed address';fl.append(row);
-  }
   railBuilt=true;
 }
 function scrollToList(){$('#overview').setAttribute('aria-expanded','false');$('.toolbar').scrollIntoView({behavior:reduceMotion?'auto':'smooth',block:'start'})}
@@ -714,7 +714,7 @@ function init(){
   if(![...$('#sort').options].some(o=>o.value===state.sort))state.sort='mix';
   if(![...$('#region').options].some(o=>o.value===state.region))state.region='';
   if(![6,24,72,168,336].includes(+state.h))state.h='336';
-  if(state.cat&&state.cat!==HT&&!catList().includes(state.cat))state.cat='';
+  if(state.lane!=='opened'&&state.cat&&state.cat!==HT&&!catList().includes(state.cat))state.cat='';
   change();freshness();ticker();
   if(asked==='post')postProject();
   else if(asked==='privacy')privacy();
