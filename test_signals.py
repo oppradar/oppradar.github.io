@@ -31,6 +31,40 @@ class NewBusinesses(unittest.TestCase):
         for private in ('HIGH STREET', '7LQ', '01234', 'Smith'):
             self.assertNotIn(private, text)
 
+    def test_fsa_stops_at_the_time_budget_and_keeps_the_pages_already_fetched(self):
+        fetched = []
+        clock = [0]
+
+        def fetch(u, h):
+            fetched.append(u)
+            return fhrs_page([est(len(fetched), "Kamu Cafe %s" % len(fetched))], pages=8)
+
+        def sleep(seconds):
+            clock[0] += seconds
+
+        got = signals.fhrs(fetch=fetch, sleep=sleep, budget=5, clock=lambda: clock[0])
+        self.assertGreater(len(fetched), 0)
+        self.assertLess(len(fetched), 8)
+        self.assertEqual(len(got), len(fetched))
+        self.assertLessEqual(clock[0], 5)
+
+    def test_a_long_rate_limit_wait_is_capped(self):
+        waits, clock = [], [0]
+
+        def fetch(u, h):
+            if not waits:
+                raise HTTPError(u, 429, 'Too Many Requests', {'Retry-After': '999'}, None)
+            return fhrs_page([est(1, 'Kamu')])
+
+        def sleep(seconds):
+            waits.append(seconds)
+            clock[0] += seconds
+
+        got = signals.fhrs(fetch=fetch, sleep=sleep, budget=20, clock=lambda: clock[0])
+        self.assertEqual(len(got), 1)
+        self.assertLessEqual(waits[0], 15)
+        self.assertLessEqual(sum(waits), 20)
+
     def test_uk_rate_limit_waits_and_retries(self):
         calls, waits = [], []
         def fetch(u, h):
@@ -69,13 +103,13 @@ class NewBusinesses(unittest.TestCase):
     def test_a_failed_source_keeps_its_last_list_and_stays_out_of_the_lead_feed(self):
         with tempfile.TemporaryDirectory() as tmp:
             db = sqlite3.connect(Path(tmp) / 'r.sqlite')
-            good = [('Food Standards Agency', 3600, lambda now: [dict(name='Kamu', place='London, W1F', country='UK', source='Food Standards Agency')])]
+            good = [('Food Standards Agency', 3600, lambda now, budget=None: [dict(name='Kamu', place='London, W1F', country='UK', source='Food Standards Agency')])]
             old = signals.SOURCES
             try:
                 signals.SOURCES = good
                 meta = signals.build(db, Path(tmp), NOW)
                 self.assertEqual(meta['count'], 1)
-                signals.SOURCES = [('Food Standards Agency', 3600, lambda now: 1 / 0)]
+                signals.SOURCES = [('Food Standards Agency', 3600, lambda now, budget=None: 1 / 0)]
                 meta = signals.build(db, Path(tmp), NOW + 7200)
             finally:
                 signals.SOURCES = old

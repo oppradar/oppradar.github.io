@@ -86,7 +86,7 @@ def get(endpoint, headers=None):
     """HTTPS GET with an honest user agent. Returns the body."""
     head = {'User-Agent': UA, 'Accept': 'application/json'}
     head.update(headers or {})
-    with http.build_opener(sources.HTTPSOnly()).open(http.Request(endpoint, headers=head), timeout=40) as r:
+    with http.build_opener(sources.HTTPSOnly()).open(http.Request(endpoint, headers=head), timeout=15) as r:
         data = r.read(8_000_001)
     if len(data) > 8_000_000:
         raise ValueError('over 8 MB')
@@ -117,12 +117,24 @@ def outward(code):
 def iso_day(value):
     return (value or '')[:10]
 
-def fhrs(fetch=get, sleep=time.sleep):
+def fhrs(fetch=get, sleep=time.sleep, budget=None, clock=None):
     """UK: food businesses registered with their council and awaiting a first inspection.
-    The Food Standards Agency gives no opening date, so the newest records by ID come first."""
+    The Food Standards Agency gives no opening date, so the newest records by ID come first.
+    When the time budget is used, return the pages already fetched."""
+    clock = clock or time.monotonic
+    started = clock()
+
+    def left():
+        if budget is None:
+            return None
+        return budget - (clock() - started)
+
     rows, page, pages = [], 1, 1
     while page <= pages and page <= 45:
+        if left() is not None and left() <= 0:
+            break
         q = up.urlencode(dict(ratingKey='AwaitingInspection', pageSize=1000, pageNumber=page))
+        raw = None
         for attempt in range(4):
             try:
                 raw = fetch('https://api.ratings.food.gov.uk/Establishments?' + q, {'x-api-version': '2'})
@@ -131,12 +143,29 @@ def fhrs(fetch=get, sleep=time.sleep):
                 if getattr(err, 'code', 0) != 429 or attempt == 3:
                     raise
                 wait = (getattr(err, 'headers', None) or {}).get('Retry-After') or ''
-                sleep(min(int(wait) if wait.isdigit() else 10 * (attempt + 1), 30))
+                # One retry must not spend the whole source budget.
+                wait = min(int(wait) if str(wait).isdigit() else 10 * (attempt + 1), 15)
+                remaining = left()
+                if remaining is not None:
+                    if remaining <= 0:
+                        raw = None
+                        break
+                    wait = min(wait, remaining)
+                sleep(wait)
+        if raw is None:
+            break
         data = json.loads(raw)
         pages = int(data.get('meta', {}).get('totalPages') or 1)
         rows += data.get('establishments') or []
         page += 1
-        sleep(2)  # the API answers 429 to rapid requests
+        if page <= pages and page <= 45:
+            pause = 2  # the API answers 429 to rapid requests
+            remaining = left()
+            if remaining is not None:
+                if remaining <= 0:
+                    break
+                pause = min(pause, remaining)
+            sleep(pause)
     out = []
     for e in sorted(rows, key=lambda e: -int(e.get('FHRSID') or 0)):
         kind = FHRS_TYPES.get(e.get('BusinessType'))
@@ -171,7 +200,7 @@ def window(now):
     end = dt.datetime.fromtimestamp(now, dt.timezone.utc).date().isoformat()
     return start, end
 
-def san_francisco(now, fetch=get):
+def san_francisco(now, fetch=get, budget=None):
     start, end = window(now)
     rows = socrata('data.sfgov.org', 'g8m3-pdis', f"dba_start_date>='{start}' AND dba_start_date<='{end}T23:59:59' AND city='San Francisco'", 'dba_start_date DESC', fetch)
     out = []
@@ -186,7 +215,7 @@ def san_francisco(now, fetch=get):
                         url='https://data.sfgov.org/d/g8m3-pdis'))
     return out
 
-def los_angeles(now, fetch=get):
+def los_angeles(now, fetch=get, budget=None):
     start, end = window(now)
     # Council district 0 marks a business registered from outside the city.
     rows = socrata('data.lacity.org', '6rrh-rzua', f"location_start_date>='{start}' AND location_start_date<='{end}T23:59:59' AND council_district!='0'", 'location_start_date DESC', fetch)
@@ -202,7 +231,7 @@ def los_angeles(now, fetch=get):
                         url='https://data.lacity.org/d/6rrh-rzua'))
     return out
 
-def chicago(now, fetch=get):
+def chicago(now, fetch=get, budget=None):
     start, end = window(now)
     rows = socrata('data.cityofchicago.org', 'r5kz-chrr', f"license_start_date>='{start}' AND license_start_date<='{end}T23:59:59' AND application_type='ISSUE'", 'license_start_date DESC', fetch)
     out = []
@@ -221,7 +250,7 @@ def chicago(now, fetch=get):
 
 # name, how often to refresh, collector
 SOURCES = [
-    ('Food Standards Agency', 12 * 3600, lambda now: fhrs()),
+    ('Food Standards Agency', 12 * 3600, lambda now, budget=None: fhrs(budget=budget)),
     ('DataSF', 3 * 3600, san_francisco),
     ('Los Angeles Open Data', 3 * 3600, los_angeles),
     ('Chicago Data Portal', 3 * 3600, chicago),
@@ -251,10 +280,11 @@ def collect(db, now, budget=120):
         row = db.execute('SELECT checked FROM signals WHERE source=?', (name,)).fetchone()
         if row and row[0] and now - row[0] < every:
             continue
-        if time.monotonic() - began > budget:
+        remaining = budget - (time.monotonic() - began)
+        if remaining <= 0:
             break
         try:
-            items = run(now)
+            items = run(now, budget=remaining)
             db.execute('INSERT INTO signals VALUES(?,?,?,?,?) ON CONFLICT(source) DO UPDATE SET checked=excluded.checked,success=excluded.success,data=excluded.data,message=NULL',
                        (name, now, now, json.dumps(items, ensure_ascii=False), None))
         except Exception as err:
