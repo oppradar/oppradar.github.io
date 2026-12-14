@@ -33,7 +33,7 @@
     {"name": "Contracts Finder", "kind": "tenders", "minutes": 60, "buyer_board": true},
     {"name": "Find a Tender", "kind": "findtender", "minutes": 60, "buyer_board": true, "queries": ["0", "3", "6", "9", "12", "15", "18", "21"]},
     {"name": "TED", "kind": "ted", "minutes": 120, "buyer_board": true, "queries": ["IRL"]},
-    {"name": "CanadaBuys", "kind": "canadabuys", "minutes": 180, "buyer_board": true},
+    {"name": "CanadaBuys", "kind": "canadabuys", "minutes": 180, "buyer_board": true, "enabled": false},
     {"name": "Retell", "kind": "forum", "url": "https://community.retellai.com/c/job-posts/42.json", "minutes": 60, "buyer_board": true},
     {"name": "FreeTender", "kind": "freetender", "minutes": 60, "buyer_board": true, "url": "https://freetender.net/feed.json?country={q}&sector=it-telecom", "queries": ["GB", "US", "CA", "IE", "NZ", "AU"]},
     {"name": "FreeTender", "kind": "freetender", "minutes": 60, "buyer_board": true, "url": "https://freetender.net/feed.json?country=GB&sector={q}", "queries": ["professional-services"]},
