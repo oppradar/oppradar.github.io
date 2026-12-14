@@ -343,7 +343,7 @@ class Fallback(unittest.TestCase):
         self.assertNotIn("#", text)
         self.assertNotIn("See the notice", text)
         self.assertNotIn("Tender from", text)
-        self.assertTrue(text)
+        self.assertIn("booking website", text.lower())
         long = "Please build a website for the shop " + ("with extra pages and forms " * 20)
         cut = summaries.fallback_summary("Shop website", long)
         self.assertLessEqual(len(cut), 90)
@@ -353,22 +353,41 @@ class Fallback(unittest.TestCase):
         self.assertFalse(short.endswith("…"))
         self.assertLessEqual(len(short), 90)
 
-    def test_skips_chatter_and_uses_the_title_when_nothing_is_left(self):
-        bubble = ("Hi everyone I am reposting this after 3 months, as I now have more time. "
-                  "I am fairly new to bubble, with only 1.5 years experience.")
-        text, via = summaries.choose_fallback("Need help with finishing app and bringing it to market", bubble)
-        self.assertNotIn("reposting", text.lower())
-        self.assertNotIn("as i now have", text.lower())
-        self.assertEqual(via, "title")
-        self.assertIn("finishing app", text.lower())
-        fall = ("Hey Folks, I am looking for some freelance support on my small company called FallLine. "
-                "Happy to chat.")
+    def test_backup_is_the_cleaned_title_not_a_body_sentence(self):
+        body = "Please build a booking website for the clinic and ship it this month."
         text, via = summaries.choose_fallback(
-            "Airtable process automation and agent integration (e.g. Make-API)", fall)
-        self.assertNotIn("fallline", text.lower())
-        self.assertNotIn("freelance support", text.lower())
+            "Need help with finishing app and bringing it to market!!!", body)
         self.assertEqual(via, "title")
-        self.assertIn("Airtable", text)
+        self.assertEqual(text, "Finishing app and bringing it to market")
+        self.assertNotIn("booking", text.lower())
+        text, via = summaries.choose_fallback(
+            "[Hiring] Airtable process automation and agent integration (e.g. Make-API)",
+            "Hey Folks, I am looking for some freelance support on my small company called FallLine.")
+        self.assertEqual(via, "title")
+        self.assertEqual(text, "Airtable process automation and agent integration")
+        self.assertNotIn("Make-API", text)
+        # The title backup may repeat the title. The model path still rejects that.
+        text, via = summaries.choose_fallback(
+            "Airtable process automation and agent integration", body)
+        self.assertEqual(via, "title")
+        self.assertEqual(text, "Airtable process automation and agent integration")
+
+    def test_a_vague_title_uses_the_body_sentence(self):
+        body = "Please build a booking website for the clinic."
+        for title in ("Website", "Need help", "Project", "Help needed", "Small job", "Shop site", "Urgent!!!"):
+            text, via = summaries.choose_fallback(title, body)
+            self.assertEqual(via, "fallback", title)
+            self.assertIn("booking website", text.lower())
+
+    def test_model_lines_stay_cached_and_old_body_backups_do_not(self):
+        model = {"v": summaries.PROMPT_VER, "summary": "Airtable audit.", "reason": "model", "done": True}
+        tender = {"v": summaries.PROMPT_VER, "summary": "Agri-Food Regulator, Ireland", "reason": "tender", "done": True}
+        old = {"v": summaries.PROMPT_VER, "summary": "I am reposting this.", "reason": "fallback", "done": True}
+        fresh = dict(old, backup=summaries.BACKUP_MARK)
+        self.assertTrue(summaries.cached(model))
+        self.assertTrue(summaries.cached(tender))
+        self.assertFalse(summaries.cached(old))
+        self.assertTrue(summaries.cached(fresh))
 
     def test_drops_a_near_copy_of_the_title(self):
         text, reason = summaries.accept(

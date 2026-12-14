@@ -394,20 +394,60 @@ def clip_fallback(text):
     return cut.rstrip(" ,;:-") + "…"
 
 
+# Backup lines written by the title-first rule. Model and tender rows omit this,
+# so a warm v3 cache keeps those lines and only old body backups are rewritten.
+BACKUP_MARK = "t1"
+# A cleaned title this short, or one of these leftovers, is not a useful backup.
+VAGUE_TITLES = {"need help", "project", "website", "help needed", "small job"}
+_TITLE_FILLER = re.compile(
+    r"(?i)^(?:need help with|looking for(?:\s+(?:a|an|someone to))?|i need|we need|urgent)\b[:\s,.-]*"
+)
+
+
 def title_deliverable(title):
-    """Title with the asking fluff removed: Need help with, Looking for, Urgent, !!!."""
+    """Cleaned title: filler, trailing !!! and bracketed asides removed, then sentence-cased."""
     text = _scrub(title)
+    text = re.sub(r"\[[^\]]*\]", " ", text)
+    text = re.sub(r"(?i)\((?:e\.g\.|i\.e\.|eg\.|ie\.)[^)]*\)", " ", text)
+    text = re.sub(r"\(([^)]{0,40})\)", r" \1 ", text)
+    text = re.sub(r"\([^)]+\)", " ", text)
     text = re.sub(r"\b[A-Z]{1,10}\d{2,}\b", " ", text)
     text = re.sub(r"^[A-Z]{2,5}\s*[-–—]\s*", "", text.strip())
-    text = re.sub(r"(?i)\burgent\b", "", text)
-    text = re.sub(
-        r"(?i)^(need help with|looking for(?:\s+(?:a|an|someone to))?|i need|we need)\s+",
-        "",
-        text,
-    )
+    for _ in range(4):
+        nxt = _TITLE_FILLER.sub("", text).strip()
+        if nxt == text:
+            break
+        text = nxt
     text = strip_opener(text)
-    text = re.sub(r"\s+", " ", text).strip(" -–—,.:")
-    return text or _scrub(title) or "Project"
+    text = re.sub(r"\s+", " ", text).strip(" -–—,.:;")
+    if text[:1].isalpha() and text[:1].islower():
+        text = text[0].upper() + text[1:]
+    return text
+
+
+def title_is_vague(text):
+    """True when the cleaned title is too thin to stand in for a summary."""
+    plain = re.sub(r"[^a-z0-9]+", " ", (text or "").casefold()).strip()
+    if not plain or plain in VAGUE_TITLES:
+        return True
+    words = [word for word in content_words(text) if word not in FRAME and not word.isdigit()]
+    return len(words) < 3
+
+
+def body_sentence(title, body):
+    """A cleaned sentence from the post, when the title itself says too little."""
+    text = _scrub(body)
+    for sentence in re.split(r"(?<=[.!?])\s+", text):
+        sentence = re.sub(r"(?i)^(however|also|and)\b[, ]*", "", sentence).strip()
+        if not sentence or is_chatter(sentence):
+            continue
+        line = naturalise(strip_opener(sentence), (title or "") + "\n" + (body or ""))
+        if not line or is_chatter(line) or not DELIVERABLE.search(line):
+            continue
+        if overlaps_title(line, title):
+            continue
+        return clip_fallback(line)
+    return ""
 
 
 def overlaps_title(summary, title):
@@ -434,20 +474,19 @@ def naturalise(line, source):
 
 
 def choose_fallback(title, body):
-    """Next real sentence, or the title's deliverable when the body is chatter."""
-    text = _scrub(body)
-    for sentence in re.split(r"(?<=[.!?])\s+", text):
-        sentence = re.sub(r"(?i)^(however|also|and)\b[, ]*", "", sentence).strip()
-        if not sentence or is_chatter(sentence):
-            continue
-        line = strip_opener(sentence)
-        line = naturalise(line, (title or "") + "\n" + (body or ""))
-        if not line or is_chatter(line) or not DELIVERABLE.search(line):
-            continue
-        if overlaps_title(line, title):
-            continue
-        return clip_fallback(line), "fallback"
-    return clip_fallback(title_deliverable(title)), "title"
+    """Cleaned title, or a body sentence when that title is vague.
+
+    A near-copy of the title is allowed here. The model path still rejects one.
+    """
+    cleaned = clip_fallback(title_deliverable(title))
+    if cleaned and not title_is_vague(cleaned):
+        return cleaned, "title"
+    sentence = body_sentence(title, body)
+    if sentence:
+        return sentence, "fallback"
+    if cleaned:
+        return cleaned, "title"
+    return "Project", "title"
 
 
 def fallback_summary(title, body):
@@ -525,10 +564,18 @@ def save_cache(path, leads):
 
 
 def cached(entry):
-    """A finished attempt. An unfinished fallback is shown but tried again next run."""
+    """A finished attempt. An unfinished fallback is shown but tried again next run.
+
+    Model and tender lines from the v3 cache stay. A body backup from before the
+    title-first rule does not, so it can be rewritten without a new cache key.
+    """
     if not (isinstance(entry, dict) and entry.get("v") == PROMPT_VER and "summary" in entry):
         return False
-    return entry.get("done", True)
+    if not entry.get("done", True):
+        return False
+    if entry.get("reason") in ("fallback", "title") and entry.get("backup") != BACKUP_MARK:
+        return False
+    return True
 
 
 def visible(entry):
@@ -539,7 +586,10 @@ def visible(entry):
 
 def _remember(cache, stats, rows, lead, shown, reason, seconds, done=True):
     shown = (shown or "").strip() or fallback_summary(lead.get("title") or "", lead.get("text") or "")
-    cache[lead["id"]] = dict(v=PROMPT_VER, summary=shown, reason=reason, done=done, at=int(time.time()))
+    entry = dict(v=PROMPT_VER, summary=shown, reason=reason, done=done, at=int(time.time()))
+    if reason in ("fallback", "title"):
+        entry["backup"] = BACKUP_MARK
+    cache[lead["id"]] = entry
     stats["new"] += 1
     if reason == "fallback":
         stats["fallback"] = stats.get("fallback", 0) + 1
@@ -547,6 +597,9 @@ def _remember(cache, stats, rows, lead, shown, reason, seconds, done=True):
     elif reason == "tender":
         stats["kept"] += 1
         print("summary %s tender %.2fs %s" % (lead["id"], seconds, shown), flush=True)
+    elif reason == "title":
+        stats["title"] = stats.get("title", 0) + 1
+        print("summary %s title %.2fs %s" % (lead["id"], seconds, shown), flush=True)
     else:
         stats["kept"] += 1
         print("summary %s kept %.2fs %s" % (lead["id"], seconds, shown), flush=True)
