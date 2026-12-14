@@ -41,14 +41,14 @@ Each lead shows the tools it mentions (n8n, Make, Zapier, GoHighLevel, HubSpot, 
 
 Sections: every lead sits in one section, chosen from its headline: Websites, Online stores, Chatbots & voice, Automation, CRM & sales, AI & integrations, Apps & software, Lead gen and Documents & data. When the headline names several, the more specific one wins, so an AI voice agent that mentions a website files under voice. Other matches still appear as tags. Category chips, counts and the per-category feeds use the section only.
 
-Markets: posts must be in English. Freelancer.com and PeoplePerHour projects are kept only when the client's own country is one of the six above. Other posts are dropped when they name another country or quote rupee, peso or similar budgets. A country label appears when a post names one. Small businesses (trades, salons, clinics, restaurants, agents and so on) can be selected with the small business filter. "Can anyone recommend…" and "we need a new website" posts count as leads even without a budget. On social sources, marketing posts by sellers are dropped.
+Markets: posts must be in English. Freelancer.com projects are kept only when the client's own country is one of the six above. Other posts are dropped when they name another country or quote rupee, peso or similar budgets. A country label appears when a post names one. Small businesses (trades, salons, clinics, restaurants, agents and so on) can be selected with the small business filter. "Can anyone recommend…" and "we need a new website" posts count as leads even without a budget. On social sources, marketing posts by sellers are dropped.
 
 Sources:
 
 Every source is checked every 15 minutes, apart from rate-limited UiPath (2 hours), tenders (hourly) and two small boards (30 minutes).
 
 * Freelancer.com's official public API: 22 core searches (websites, WordPress, Shopify, landing pages, chatbots, AI receptionists, voice and AI agents, automation, n8n, Zapier, Make, GoHighLevel, CRM, HubSpot, API integration, scraping, OpenAI, Google Sheets automation, booking systems) and 20 more (answering services, virtual receptionists, appointment booking, WhatsApp bots, Twilio, Vapi, Voiceflow, Airtable, Bubble, Webflow, Wix, Squarespace, Calendly, lead follow-up, email automation, Pipedrive, Salesforce, Power Automate, ChatGPT integration, AI voice). Another 94 searches cover specific tools, apps and software, and small-business trades (plumbers, electricians, roofers, dental, salons, restaurants, law firms and more). Each API request can return up to 100 projects before filtering.
-* PeoplePerHour's public technology and AI listing pages (UK-heavy), read from the data each page embeds. Clients outside the six markets are dropped.
+* PeoplePerHour's public technology and AI listing pages are supported but off: the site returns empty pages to GitHub's cloud servers, and Radar does not work around blocks.
 * Bluesky searches for 28 core buyer phrases and 43 variations such as "need a new website", "looking for a web designer" and "who built your website". No login needed.
 * Community boards and feeds including n8n, Make, Bubble, UiPath, Airtable, Zapier, WeWeb, Ghost, Shopify, Webflow, WordPress, Hacker News and Mastodon.
 * Discourse Meta's marketplace and Adalo's jobs board, kept only when a post offers payment.
