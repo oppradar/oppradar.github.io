@@ -796,6 +796,27 @@ class Workflow(unittest.TestCase):
         # A client hiring for one project still passes.
         self.assertIsNotNone(social('Hiring now: need a freelancer to build a Shopify store for my bakery in Leeds. One-off project, budget £1,500. Please reach out with your portfolio.','3'))
         self.assertIsNotNone(social('We are hiring someone to build an AI receptionist for our dental practice. Budget $2,000, fixed price. Recommend anyone?','4'))
+    def test_backlink_and_writer_hires_blocked(self):
+        src=dict(name='Freelancer.com',kind='freelancer',buyer_board=True)
+        def fl(title,body,n):
+            r=dict(row(body,link='https://www.freelancer.com/projects/w'+n),title=title,client_market='United States',client_budget='Budget: $250 - $750 USD')
+            return rank.assess(rank.normal(r,src),NOW,CFG)
+        for i,(title,body) in enumerate([
+                ('Build Monthly Niche Backlinks','I need someone to build monthly niche backlinks for my website to improve its rankings.'),
+                ('B2B & B2G SaaS / CPaaS Copywriter Needed','We need a copywriter to write website and landing page copy for our SaaS and CPaaS products.'),
+                ('B2B SaaS Copywriter Needed to Build Landing Pages','Copywriter needed to build landing page copy for our SaaS website.'),
+                ('Link Building for My Online Store','I need link building for my online store to raise its rankings.'),
+                ('Content Writer for Website Blog','I need a content writer for my website blog posts.')]):
+            self.assertIsNone(fl(title,body,str(i)),title)
+    def test_build_jobs_that_mention_seo_or_copy_kept(self):
+        src=dict(name='Freelancer.com',kind='freelancer',buyer_board=True)
+        for i,(title,body) in enumerate([
+                ('Build a Shopify store with SEO-ready pages','Build a Shopify store for my clothing brand with SEO-ready product pages.'),
+                ('Website with copy provided','I need a website built for my consultancy. The copy is provided, please design and build the pages.'),
+                ('Shopify Workflow and SEO Optimisation','Optimise the workflow of my Shopify store and its SEO settings.'),
+                ('Need Help Fixing Payment Gateway Integration Issues + Basic CRO & SEO for E-commerce Website','Fix the payment gateway integration issues on my e-commerce website, plus basic CRO and SEO.')]):
+            r=dict(row(body,link='https://www.freelancer.com/projects/s%d'%i),title=title,client_market='United States',client_budget='Budget: $250 - $750 USD')
+            self.assertIsNotNone(rank.assess(rank.normal(r,src),NOW,CFG),title)
     def test_one_off_projects_still_pass(self):
         for text in ('Need a new website for my plumbing business in Leeds. Budget £1,200, one-off project',
                      'Looking to hire someone to build a booking website for our clinic. Budget $1,500. Open to long-term collaboration if it goes well',

@@ -65,6 +65,9 @@ def tender_out_of_scope(head,body):
     if TENDER_BUILD.search(head):
         return False
     return bool(TENDER_SUPPORT.search(head) or (TENDER_SUPPORT.search(start[:400]) and re.search(r'\b(?:existing|current)\b',start[:400])))
+# Backlink and link-building work, and copywriter or content-writer hires, are not client builds,
+# even when the title says "build" ("Build Monthly Niche Backlinks").
+LINK_OR_WRITER=re.compile(r'\b(?:back.?links?|link.?building|link.?builders?|(?:copy|content|blog|article|seo)[ -]?writers?|writers? (?:needed|wanted|required))\b')
 # Marketing headlines are junk unless they also name something to build or automate.
 MARKETING_HEAD=re.compile(r'\bmarketing\b')
 MARKETING_BUILD=re.compile(r'\b(?:automation|platform|intelligence|dashboard|software|tools?|crm|integration|workflow|build|develop\w*)\b')
@@ -293,6 +296,8 @@ def assess(post,now,cfg):
             return None
     if post['source']=='Bubble' and re.search(r'\b(?:my app|finishing app|build an app|help with (?:an |the )?app)\b',words) and not skills:
         skills=['Apps & software']
+    if LINK_OR_WRITER.search(head):
+        return None  # backlinks, link building and writer hires
     if re.search(OFFTOPIC,head) and not re.search(r'\b(?:build|develop\w*|redesign|automat\w*|chatbot|crm|integrat\w*|app|platform|portal|workflow)\b',head):
         return None  # marketing or other non-build work
     if re.search(HARDWARE,t):
