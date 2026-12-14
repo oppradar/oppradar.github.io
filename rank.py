@@ -2,7 +2,7 @@
 import hashlib
 import re
 from sources import clean, canonical, epoch, iso
-from publish import budget_range, HIGH_TICKET_USD, SMALL_USD
+from publish import budget_range, HIGH_TICKET_USD
 
 # What the client wants built. A post must match at least one to appear.
 # Order matters: when a headline names several, the first match becomes the
@@ -92,6 +92,7 @@ MONEY=re.compile(r'(?<!\w)(?:(?:GBP|USD|EUR|CAD|AUD|INR|US\$|[$£€₹])\s?\d[\
 # Contract, staffing and repeat roles are not one-off client projects.
 ROLE=re.compile(r"\b(?:contract[ -]to[ -]hire|c2h|w-?2|c2c|corp[ -]to[ -]corp|1099|(?:contract|contractor|freelance|temp|temporary|remote|hybrid|part[ -]time) (?:roles?|positions?|opportunit\w+|jobs?|vacanc\w+|openings?)|\d+[ -]?(?:months?|weeks?|mo)[ -](?:contract|engagement|role|position|assignment)|(?:long[ -]term|ongoing|full[ -]time|part[ -]time|permanent) (?:contract|role|position|engagement|assignment|developer|designer|engineer|partner(?:ship)?|basis|retainer|support role|freelancer|va)s?|staff(?:ing)? augmentation|staffing (?:agency|firm|company|partner)|talent (?:network|pool|community)|(?:monthly |ongoing )?retainers?|hourly (?:role|contract|position|pay)|paid hourly|\d+\+? ?(?:hours?|hrs?) (?:a|per|/) ?(?:week|wk|month)|hours? per week|(?:per|a|/) ?month (?:retainer|contract)|on behalf of (?:our|a|one of our) clients?|for (?:one of )?our clients?|our client is (?:looking|seeking|hiring)|join (?:our|the) team|apply (?:now|here|today)|recruit(?:er|ing|ment)\b|headhunt\w*)\b")
 HOURLY=re.compile(r'(?:[$£€]|\b(?:usd|gbp|eur|cad|aud|nzd) ?)\d[\d,.]*(?:\s?(?:-|–|to)\s?[$£€]?\d[\d,.]*)?\s?(?:usd|gbp|eur|cad|aud|nzd)?\s?(?:/|per |an |a )\s?(?:hr|hour)s?\b',re.I)
+ONGOING=re.compile(r'\b(?:ongoing|long[ -]term|part[ -]time|full[ -]time|recurring|regular (?:work|hours)|every (?:week|month)|weekly|monthly|continuous(?:ly)?|permanent|dedicated|indefinite\w*|as needed basis)\b')
 # Agencies, consultancies and large companies that post repeat listings or recruit through them.
 REPEAT_POSTER=re.compile(r"\b(?:merkle|mercor|accenture|deloitte|cognizant|infosys|wipro|capgemini|randstad|robert half|teksystems|insight global|toptal|turing\.com|remotasks|data ?annotation(?:\.tech)?|alignerr|crossover|andela|micro1|braintrust|kforce|aerotek|apex systems|hays|adecco|manpower)\b")
 
@@ -211,7 +212,10 @@ def assess(post,now,cfg):
     # One-off projects only: no contract, staffing, hourly or retainer roles, and no repeat agency posters.
     # Public tenders are fixed procurements, so their contract wording is expected.
     if post['kind'] not in TENDER_KINDS:
-        if ROLE.search(t) or REPEAT_POSTER.search(t) or HOURLY.search(t) or '/hr' in (post.get('client_budget') or ''):
+        if ROLE.search(t) or REPEAT_POSTER.search(t):
+            return None
+        # An hourly rate is fine for a one-off job, but not for ongoing or long-term hourly work.
+        if (HOURLY.search(t) or '/hr' in (post.get('client_budget') or '')) and ONGOING.search(t):
             return None
     if not english(words) or re.search(NONTARGET_MONEY,t):
         return None  # English-speaking markets only
@@ -264,12 +268,10 @@ def assess(post,now,cfg):
         code=re.search(r'\b(USD|GBP|CAD|AUD|NZD|EUR)\b',market_budget)
         if code: currency=code[1]
     if post['kind'] in TENDER_KINDS: amounts=[post['client_budget']] if post.get('client_budget') else []
-    # Budget size: drop small jobs, mark high-ticket ones. The midpoint of a range is used,
+    # Budget size: mark high-ticket ones. The midpoint of a range is used,
     # so "$250 - $750" counts as $500 and "$750 - $1,500" as $1,125.
     span=budget_range(amounts,currency)
     middle=(span[0]+span[1])/2 if span else None
-    if middle is not None and middle<SMALL_USD:
-        return None
     high_ticket=middle is not None and middle>=HIGH_TICKET_USD
     paid=bool(amounts or re.search(PAID,t))
     urgent=bool(re.search(URGENT,t))

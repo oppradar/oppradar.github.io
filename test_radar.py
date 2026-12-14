@@ -80,8 +80,8 @@ class Ranking(unittest.TestCase):
                      'Necesito automatizar mi negocio con n8n y un chatbot para clientes, presupuesto $500'):
             self.assertIsNone(score(text),text)
     def test_rate_and_small(self):
-        self.assertIsNone(score('Hiring a Make.com developer today at £75/hour'))
-        self.assertIsNone(score('Need someone today to automate my emails £5'))
+        self.assertIn('rate may not be total',score('Hiring a Make.com developer today at £75/hour')['checks'])
+        self.assertEqual(score('Need someone today to automate my emails £5')['lane'],'watch')
     def test_age(self):
         self.assertIsNone(score(age=CFG['watch_hours']+1))
         self.assertIsNone(score(age=-24))
@@ -582,7 +582,8 @@ class Workflow(unittest.TestCase):
         self.assertTrue(score('Need a Shopify store built for our bakery, budget £900')['high_ticket'])  # about $1,140
         self.assertFalse(score('Need a Shopify store built for our bakery, budget $600')['high_ticket'])
         for text in ('Need a Shopify store built for our bakery, budget $150','Need a website for my salon. Budget $30 - $250 USD'):
-            self.assertIsNone(score(text),text)
+            p=score(text)
+            self.assertFalse(p['high_ticket'],text)  # smaller budgets stay in the feed, just not marked
         self.assertIsNotNone(score('Need a website for my salon. Budget $250 - $750 USD'))
         self.assertEqual(publish.budget_range(['$750 - $1,500 USD']),(750,1500))
         self.assertEqual(publish.budget_range(['$750 - $1,500'],'AUD'),(488,975))
@@ -608,11 +609,14 @@ class Workflow(unittest.TestCase):
                      'Hiring a 1099 contractor to build automation workflows in n8n. Budget $1,200',
                      'Long-term developer needed to build apps for our business. Budget $2,500',
                      'Our client is looking for a web developer to build a website. Budget $1,800',
-                     'Need someone to build an n8n workflow, $40/hr'):
+                     'Ongoing n8n developer to build and run our workflows, $40/hr',
+                     'Long-term Shopify developer to manage our online store, $25 - $35 per hour'):
             self.assertIsNone(score(text),text)
         src=dict(name='Freelancer.com',kind='freelancer',buyer_board=True)
         hourly=dict(row('Build a booking website for my salon',link='https://www.freelancer.com/projects/x'),client_market='United States',client_budget='Budget: $25 - $50/hr USD')
-        self.assertIsNone(rank.assess(rank.normal(hourly,src),NOW,CFG))
+        self.assertIsNotNone(rank.assess(rank.normal(hourly,src),NOW,CFG))  # a one-off job quoting an hourly rate
+        ongoing=dict(hourly,text='Build and then maintain my salon booking website on an ongoing basis.',url='https://www.freelancer.com/projects/z')
+        self.assertIsNone(rank.assess(rank.normal(ongoing,src),NOW,CFG))
         fixed=dict(hourly,client_budget='Budget: $750 - $1500 USD',url='https://www.freelancer.com/projects/y')
         self.assertIsNotNone(rank.assess(rank.normal(fixed,src),NOW,CFG))
     def test_one_off_projects_still_pass(self):
