@@ -117,6 +117,26 @@ class NewBusinesses(unittest.TestCase):
             self.assertEqual(json.loads((Path(tmp) / 'signals.json').read_text())['items'][0]['name'], 'Kamu')
             self.assertFalse((Path(tmp) / 'feed.json').exists())
 
+    def test_chicago_disclaimer_is_in_the_published_page_when_chicago_is_a_source(self):
+        rows = [dict(id='1-', doing_business_as_name='OMAKAI SUSHI', legal_name='OMAKAI LLC', license_description='Retail Food Establishment',
+                     neighborhood='West Loop', zip_code='60607', license_start_date='2026-12-11T00:00:00.000')]
+        page = (Path(__file__).resolve().parent / 'site.html').read_text(encoding='utf8')
+        page = page.replace('/*APPLICATION*/', (Path(__file__).resolve().parent / 'assets' / 'board.js').read_text(encoding='utf8'))
+        self.assertIn(signals.CHICAGO_DISCLAIMER, page)
+        self.assertIn("b.source!=='Chicago Data Portal'", page)
+        with tempfile.TemporaryDirectory() as tmp:
+            db = sqlite3.connect(Path(tmp) / 'r.sqlite')
+            old = signals.SOURCES
+            try:
+                signals.SOURCES = [('Chicago Data Portal', 3600, lambda now, budget=None: signals.chicago(now, fetch=lambda u: json.dumps(rows).encode()))]
+                meta = signals.build(db, Path(tmp), NOW)
+            finally:
+                signals.SOURCES = old
+            self.assertEqual(meta['chicago_disclaimer'], signals.CHICAGO_DISCLAIMER)
+            body = (Path(tmp) / 'signals.json').read_text(encoding='utf8')
+            self.assertIn(signals.CHICAGO_DISCLAIMER, body)
+            self.assertIn('Omakai Sushi', body)
+
 
 if __name__ == '__main__':
     unittest.main()

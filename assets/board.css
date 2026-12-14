@@ -477,6 +477,7 @@ article.lead.posted{border-color:#f6b48f;background:linear-gradient(100deg,var(-
 /* New businesses: a separate cold-call list */
 .openedHead{padding:4px 2px 14px;color:var(--body);font-size:.9rem;line-height:1.5}
 .openedHead p+p{margin-top:6px;font-size:.8rem;color:var(--soft)}
+.openedHead p.disclaimer{margin-top:8px;font-size:.86rem;color:var(--ink)}
 .openedHead a{color:inherit;text-decoration:underline;text-underline-offset:2px}
 article.lead.opened h2 a.open{color:inherit;text-decoration:none}
 article.lead.opened h2 a.open:hover{text-decoration:underline}

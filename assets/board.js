@@ -504,6 +504,9 @@ function render(){
 // ---------- New businesses ----------
 // A separate cold-call list from official open data: businesses that have just opened.
 // They are not requests for work, so they never mix with leads or their counts.
+// Chicago's terms require this sentence, unchanged, wherever Chicago rows are shown.
+const CHICAGO_DISCLAIMER='This site provides applications using data that has been modified for use from its original source, www.cityofchicago.org, the official website of the City of Chicago. The City of Chicago makes no claims as to the content, accuracy, timeliness, or completeness of any of the data provided at this site. The data provided at this site is subject to change at any time. It is understood that the data provided at this site is being used at one’s own risk.';
+const chicagoAllowed=meta=>!!meta&&meta.chicago_disclaimer===CHICAGO_DISCLAIMER;
 let opened=null,openedLoading=false;
 async function loadOpened(){
   if(opened||openedLoading)return;openedLoading=true;
@@ -537,7 +540,8 @@ function renderOpened(){
   if(!opened){loadOpened();$('#count').textContent='Loading new businesses…';list.replaceChildren();$('#more').hidden=true;return}
   const q=(state.q||'').toLowerCase();
   // Alternate sources so both countries show on the first screen.
-  const groups={};for(const b of opened.items)(groups[b.source]=groups[b.source]||[]).push(b);
+  const shown=(opened.items||[]).filter(b=>b.source!=='Chicago Data Portal'||chicagoAllowed(opened.meta));
+  const groups={};for(const b of shown)(groups[b.source]=groups[b.source]||[]).push(b);
   const mixed=[],lists=Object.values(groups);
   for(let i=0;lists.some(g=>i<g.length);i++)for(const g of lists)if(i<g.length)mixed.push(g[i]);
   const rows=mixed.filter(b=>(!state.region||b.country===state.region)&&(!q||(b.name+' '+b.type+' '+b.place+' '+(b.detail||'')).toLowerCase().includes(q)));
@@ -547,10 +551,11 @@ function renderOpened(){
   const credits=el('p','');credits.append('Data: ');
   (opened.meta.sources||[]).forEach((s,i)=>{if(i)credits.append(' · ');credits.append(link(s.credit,s.licence))});
   head.append(note);if(opened.meta.sources?.length)head.append(credits);
+  if(chicagoAllowed(opened.meta))head.append(el('p','disclaimer',CHICAGO_DISCLAIMER));
   list.replaceChildren(head,...rows.slice(0,size).map(openedCard));
   $('#more').hidden=rows.length<=size;
   $('#more').textContent='Show more ('+(rows.length-Math.min(size,rows.length)).toLocaleString('en-GB')+' left)';
-  if(!rows.length)list.append(el('div','empty',opened.items.length?'No new businesses match these filters.':'New businesses are not available right now.'));
+  if(!rows.length)list.append(el('div','empty',shown.length?'No new businesses match these filters.':'New businesses are not available right now.'));
 }
 function pipeEntries(){
   return Object.entries(pipe).map(([id,e])=>({id,...e,p:byId.get(id),s:byId.get(id)?snap(byId.get(id)):e.snap})).filter(e=>e.s&&e.stage);
