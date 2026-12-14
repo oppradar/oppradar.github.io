@@ -705,6 +705,17 @@ class Workflow(unittest.TestCase):
                 ('Automate invoices with Zapier','Connect my invoicing tool to my accounting software with Zapier so invoices sync automatically. One project, fixed price.')]):
             r=dict(row(body,link='https://www.freelancer.com/projects/g%d'%i),title=title,client_market='United States',client_budget='Budget: $250 - $750 USD')
             self.assertIsNotNone(rank.assess(rank.normal(r,src),NOW,CFG),title)
+    def test_safety_words_in_ordinary_builds(self):
+        # Login credentials, "no vulnerabilities" or homework in an education app are ordinary build details.
+        src=dict(name='Freelancer.com',kind='freelancer',buyer_board=True)
+        for i,(title,body) in enumerate([
+                ('Real Estate Valuation Platform','Build a web platform that values homes from public sales data. It must be secure, with no known vulnerabilities, and I will share hosting credentials once hired.'),
+                ('Secure PDF Library and AI Tutor App','Build an app that stores our course PDFs and has an AI tutor that helps students with homework questions.'),
+                ('Booking site for my salon','Build a booking website for my salon. Staff log in with their own credentials to see appointments.')]):
+            r=dict(row(body,link='https://www.freelancer.com/projects/s%d'%i),title=title,client_market='United States',client_budget='Budget: $250 - $750 USD')
+            self.assertIsNotNone(rank.assess(rank.normal(r,src),NOW,CFG),title)
+        for text in ('Need someone to sell login credentials for streaming accounts £550','Write a script to bypass captcha on a ticket site £550','Do my homework for my programming course £550','Need someone to find vulnerabilities in a competitor website £550','Credential stuffing tool needed £550'):
+            self.assertIsNone(score(text),text)
     def test_tender_scope(self):
         def tender(title,text,kind='freetender',market='Ireland'):
             src=dict(name='FreeTender',kind=kind,buyer_board=True)
