@@ -827,6 +827,44 @@ class Workflow(unittest.TestCase):
         self.assertEqual([publish.budget_usd(a) for a in (['$15 - $25'],['₹600 - ₹1500'],['$2k'],['$60/hr'],[])],[25,18,2000,None,None])
 
 
+    def test_tenders_expire_by_their_deadline(self):
+        src=dict(name='FreeTender',kind='freetender',buyer_board=True)
+        def tender(published_days,deadline,n):
+            r=dict(url='https://freetender.net/tender/expiry-'+n,title='Lowestoft Town Hall Website Design and Development',
+                   text='The council needs a new website built and hosted.',published=sources.iso(NOW-published_days*86400),
+                   client_market='United Kingdom',client_budget='£20,000',currency='GBP')
+            if deadline is not None: r['deadline']=deadline
+            return rank.normal(r,src)
+        # Past deadline: dropped even though the notice is only 2 days old.
+        self.assertIsNone(rank.assess(tender(2,sources.iso(NOW-3600),'past'),NOW,CFG))
+        # Future deadline: kept even though the notice is 30 days old.
+        self.assertIsNotNone(rank.assess(tender(30,sources.iso(NOW+5*86400),'future'),NOW,CFG))
+        # Missing deadline: the 14-day rule stays.
+        self.assertIsNotNone(rank.assess(tender(10,None,'missing-new'),NOW,CFG))
+        self.assertIsNone(rank.assess(tender(20,None,'missing-old'),NOW,CFG))
+        # Unparseable deadline: treated as missing, no crash.
+        for bad in ('next Friday','2026-13-45T99:00:00Z','soon',{'x':1}):
+            p=tender(10,bad,'bad')
+            self.assertIsNone(p['deadline'])
+            self.assertIsNotNone(rank.assess(p,NOW,CFG))
+            self.assertIsNone(rank.assess(tender(20,bad,'bad-old'),NOW,CFG))
+        # Other date formats and zones are read safely.
+        self.assertEqual(rank.closing_time('2027-01-04'),sources.epoch('2027-01-04T23:59:59Z'))
+        self.assertEqual(rank.closing_time('2027-01-04T12:00:00'),sources.epoch('2027-01-04T12:00:00Z'))
+        self.assertEqual(rank.closing_time('2027-01-04T12:00:00+02:00'),sources.epoch('2027-01-04T10:00:00Z'))
+        self.assertEqual(rank.closing_time('Mon, 04 Jan 2027 12:00:00 +0000'),sources.epoch('2027-01-04T12:00:00Z'))
+        # Stored and ranked through the database: an old open tender is ingested, ranked and not deleted.
+        with tempfile.TemporaryDirectory() as tmp:
+            db=radar.connect(Path(tmp))
+            old=dict(url='https://freetender.net/tender/expiry-db',title='Lowestoft Town Hall Website Design and Development',
+                     text='The council needs a new website built and hosted.',published=sources.iso(NOW-30*86400),
+                     deadline=sources.iso(NOW+5*86400),client_market='United Kingdom',client_budget='£20,000',currency='GBP')
+            closed=dict(old,url='https://freetender.net/tender/expiry-db-closed',deadline=sources.iso(NOW-86400))
+            radar.ingest(db,[old,closed],src,NOW,CFG)
+            self.assertEqual(db.execute('SELECT count(*) FROM posts').fetchone()[0],1)
+            self.assertEqual([x['title'] for x in radar.ranked(db,CFG,NOW)],[old['title']])
+            db.close()
+
 class OptionalAPIs(unittest.TestCase):
     def test_social_disabled(self):
         import social,sys

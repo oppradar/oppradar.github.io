@@ -17,7 +17,7 @@ from collections import defaultdict
 import sources
 import publish
 from sources import iso,epoch
-from rank import normal,assess,fingerprint
+from rank import normal,assess,fingerprint,still_open
 
 ROOT=Path(__file__).resolve().parent
 STATES=('new','shortlisted','dismissed','contacted','won','lost')
@@ -55,8 +55,8 @@ def ingest(db,rows,s,now,cfg):
             if when>now+360 or not p['source']:
                 raise ValueError()
             ok+=1
-            if when<now-cfg['watch_hours']*3600:
-                continue
+            if when<now-cfg['watch_hours']*3600 and not still_open(p,now):
+                continue  # older tenders are still stored while their deadline is ahead
             prev=db.execute('SELECT data FROM posts WHERE id=?',(p['id'],)).fetchone()
             if prev:
                 old=json.loads(prev[0])
@@ -115,6 +115,8 @@ def fetch_group(group,now,known):
             time.sleep(float(s.get('spacing',0.55)))
         try:
             data,tag=sources.fetch(url,last.get('etag',''))
+            if s['kind']=='tenders' and data:
+                data=sources.contracts_finder_pages(data)
             rows=list(sources.parse(s,data))
             if s['kind']=='forum' and not s.get('no_enrich'):
                 detail_error=enrich(s,rows,now,known)
@@ -220,7 +222,7 @@ def inbox(db,folder,cfg,now):
 def ranked(db,cfg,now):
     records=[]
     off={x['name'] for x in cfg['sources'] if not x.get('enabled',True)}
-    for r in db.execute('SELECT * FROM posts WHERE published>=?',(now-cfg['watch_hours']*3600,)):
+    for r in db.execute('SELECT * FROM posts'):  # assess() applies the age limit, except to open tenders
         p=json.loads(r['data'])
         if p['source'] in off:
             continue  # stored before its source was switched off
@@ -305,7 +307,10 @@ def step(args,folder,cfg):
             if args.command in ('scan','watch','site'):
                 collect(db,cfg,now)
             errors=0 if demo else inbox(db,folder,cfg,now)
-            db.execute('DELETE FROM posts WHERE published < ?',(now-max(168,cfg['watch_hours'])*3600,))
+            cutoff=now-max(168,cfg['watch_hours'])*3600
+            for r in db.execute('SELECT id,published,data FROM posts WHERE published < ?',(cutoff,)).fetchall():
+                if not still_open(json.loads(r[2]),now):
+                    db.execute('DELETE FROM posts WHERE id=?',(r[0],))
             db.commit()
             site=args.out.resolve() if args.command=='site' else (folder/'site' if demo else None)
             healthy=report(db,folder,cfg,now,errors,demo,site)

@@ -42,8 +42,11 @@ def canonical(raw):
          if not k.lower().startswith('utm_') and k.lower() not in ('fbclid','gclid','ref_src')]
     return url.urlunsplit(('https',p.netloc.lower(),p.path.rstrip('/') or '/',url.urlencode(q),''))
     
+TENDER_LOOKBACK_DAYS=90
+
 def jobs(cfg,now):
     since = iso(now-cfg['watch_hours']*3600)
+    tender_since = iso(now-TENDER_LOOKBACK_DAYS*86400)  # tenders stay open past 14 days, so look further back
     for s in cfg['sources']:
         if not s.get('enabled',True):
             continue
@@ -53,7 +56,7 @@ def jobs(cfg,now):
             kind = s['kind']
             if kind == 'tenders':
                 endpoint = 'https://www.contractsfinder.service.gov.uk/Published/Notices/OCDS/Search?' + url.urlencode(dict(
-                    publishedFrom=since[:-1],publishedTo=iso(now)[:-1],stages='tender',limit=100))
+                    publishedFrom=tender_since[:-1],publishedTo=iso(now)[:-1],stages='tender',limit=100))
             elif kind == 'findtender':
                 # UK Find a Tender OCDS API. Each entry reads one 3-hour slice of recent updates,
                 # so a day of notices is covered every run without paging.
@@ -163,6 +166,26 @@ def fetch(endpoint,etag=''):
         if len(data)>cap:
             raise ValueError('over %d MB'%(cap//1_000_000))
         return data,r.headers.get('ETag','')
+
+def contracts_finder_pages(data,limit=12):
+    """Follow Contracts Finder's links.next (at most `limit` pages) and merge the releases.
+    A later page that fails keeps the pages already read."""
+    host='www.contractsfinder.service.gov.uk'
+    merged=json.loads(data)
+    releases=list(merged.get('releases') or [])
+    nxt=(merged.get('links') or {}).get('next')
+    for _ in range(limit):
+        if not nxt or url.urlsplit(nxt).scheme!='https' or url.urlsplit(nxt).netloc!=host:
+            break
+        time.sleep(0.6)
+        try:
+            page=json.loads(fetch(nxt)[0])
+        except Exception:
+            break
+        releases+=page.get('releases') or []
+        nxt=(page.get('links') or {}).get('next')
+    merged['releases']=releases
+    return json.dumps(merged).encode()
 
 def rss(data):
     if re.search(br'<!DOCTYPE|<!ENTITY',data.replace(b'\0',b''),re.I):

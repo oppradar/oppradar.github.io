@@ -133,7 +133,7 @@ const dateTime=t=>new Date(t).toLocaleString('en-GB',{dateStyle:'medium',timeSty
 const cleanTitle=t=>t.replace(/^\[hiring\]\s*/i,'').replace(/\s+--\s+\d+$/,'').replace(/\s+[–—]\s+Phase 1 Fixed Price.*$/i,'')||t;
 const money=s=>s.replace(/\b\d{4,}\b/g,m=>Number(m).toLocaleString('en-GB')).replace(/\s*[-–]\s*/g,' – ').replace(/[,.;]$/,'').replace(/\/hr$/,'');
 const plain=t=>t.replace(/^…\s*/,'').replace(/[#*_`>|]+/g,' ').replace(/\s+/g,' ').trim();
-const live=p=>!(p.deadline&&Date.parse(p.deadline)<=Date.now())&&Date.now()-Date.parse(p.published)<=data.meta.window_days*86400000;
+const live=p=>p.deadline&&!Number.isNaN(Date.parse(p.deadline))?Date.parse(p.deadline)>Date.now():Date.now()-Date.parse(p.published)<=data.meta.window_days*86400000;
 
 function meta(p){
   const n=el('div','meta');

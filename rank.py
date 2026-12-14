@@ -1,4 +1,6 @@
 """Conservative prioritisation for a short, direct-payment sprint."""
+import datetime as dt
+import email.utils
 import hashlib
 import re
 from sources import clean, canonical, epoch, iso
@@ -128,6 +130,38 @@ REPEAT_POSTER=re.compile(r"\b(?:merkle|mercor|accenture|deloitte|cognizant|infos
 
 TENDER_KINDS=('tenders','freetender','findtender','ted','canadabuys')  # public procurement notices
 
+def closing_time(raw):
+    """Epoch seconds of a tender deadline, or None when it is missing or cannot be read.
+    A time without a zone is read as UTC; a date without a time lasts until the end of that UTC day."""
+    if raw in (None,''):
+        return None
+    try:
+        if isinstance(raw,(int,float)):
+            return int(raw)
+        text=str(raw).strip()
+        if re.fullmatch(r'\d{4}-\d\d-\d\d',text):
+            text+='T23:59:59'
+        try:
+            date=dt.datetime.fromisoformat(text.replace('Z','+00:00'))
+        except ValueError:
+            date=email.utils.parsedate_to_datetime(text)
+        if date.tzinfo is None:
+            date=date.replace(tzinfo=dt.timezone.utc)
+        return int(date.timestamp())
+    except Exception:
+        return None
+
+def closing_iso(raw):
+    due=closing_time(raw)
+    return iso(due) if due is not None else None  # unreadable deadlines count as missing
+
+def still_open(post,now):
+    """A tender with a readable deadline stays listed until that deadline, whatever its age."""
+    if post.get('kind') not in TENDER_KINDS:
+        return False
+    due=closing_time(post.get('deadline'))
+    return due is not None and due>now
+
 def normal(row,s):
     link=canonical(row['url'])
     body=clean(row.get('text'))
@@ -142,7 +176,7 @@ def normal(row,s):
                 replies=replies,board=s.get('buyer_board',False),secondary=s.get('secondary',False),
                 kind=s['kind'],inactive=bool(row.get('inactive')),detailed=bool(row.get('detailed')),
                 require=s.get('require'),category=s.get('category'),client_market=row.get('client_market'),
-                client_budget=row.get('client_budget'),currency=row.get('currency'),posted=row.get('posted'),deadline=iso(epoch(row['deadline'])) if row.get('deadline') else None)
+                client_budget=row.get('client_budget'),currency=row.get('currency'),posted=row.get('posted'),deadline=closing_iso(row.get('deadline')))
 
 # Separate the requested deliverable from contextual mentions and prohibitions.
 MARKET_CODES={'United States':'US','United Kingdom':'UK','Australia':'Australia','Canada':'Canada','Ireland':'Ireland','New Zealand':'New Zealand'}
@@ -223,9 +257,15 @@ def short_brief(title,body):
 
 def assess(post,now,cfg):
     age=(now-epoch(post['published']))/3600
-    if post.get("inactive") or age< -0.1 or age>cfg['watch_hours']:
+    if post.get("inactive") or age< -0.1:
         return None
-    if post.get('deadline') and epoch(post['deadline'])<=now: return None
+    due=closing_time(post.get('deadline'))
+    if post['kind'] in TENDER_KINDS and due is not None:
+        if due<=now: return None  # a tender leaves when its deadline passes, however new it is
+    else:
+        # No readable deadline: the usual age limit applies.
+        if age>cfg['watch_hours']: return None
+        if post.get('deadline') and epoch(post['deadline'])<=now: return None
     if post['kind']=='switchyard':
         return posted(post,age)
     title,body=post['title'],post['text']
