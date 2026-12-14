@@ -414,6 +414,33 @@ class Workflow(unittest.TestCase):
             self.db.execute("update feeds set failures=1,due=?",(NOW+1790,))
             radar.collect(self.db,cfg,NOW+1780)
             self.assertEqual(fetch.call_count,2)
+    def test_one_timeout_does_not_fail_the_host(self):
+        cfg=dict(CFG,sources=[dict(kind='hn',name='HN',minutes=15,queries=['a','b','c','d'])])
+        calls=[]
+        def read(url,tag):
+            calls.append(url)
+            if len(calls)==2: raise OSError('timed out')
+            return b'{"hits":[]}', 'a'
+        with patch('sources.fetch',side_effect=read), patch('time.sleep'), contextlib.redirect_stdout(io.StringIO()):
+            radar.collect(self.db,cfg,NOW)
+        self.assertEqual(len(calls),4)
+        failed=[r[0] for r in self.db.execute("select name from feeds where failures>0")]
+        self.assertEqual(failed,['HN / b'])
+    def test_two_timeouts_stop_the_host(self):
+        cfg=dict(CFG,sources=[dict(kind='hn',name='HN',minutes=15,queries=['a','b','c','d'])])
+        with patch('sources.fetch',side_effect=OSError('timed out')) as fetch, patch('time.sleep'), contextlib.redirect_stdout(io.StringIO()):
+            radar.collect(self.db,cfg,NOW)
+        self.assertEqual(fetch.call_count,2)
+    def test_searches_spread_over_runs(self):
+        cfg=dict(CFG,sources=[dict(kind='hn',name='HN',minutes=15,per_run=2,queries=['a','b','c','d','e'])])
+        with patch('sources.fetch',return_value=(b'{"hits":[]}', 'a')) as fetch, patch('time.sleep'), contextlib.redirect_stdout(io.StringIO()):
+            radar.collect(self.db,cfg,NOW)
+            self.assertEqual(fetch.call_count,2)
+            radar.collect(self.db,cfg,NOW+900)
+            radar.collect(self.db,cfg,NOW+1800)
+            self.assertEqual(fetch.call_count,6)
+            seen={r[0] for r in self.db.execute("select name from feeds")}
+            self.assertEqual(len(seen),5)
     def test_repeat_dismiss(self):
         radar.ingest(self.db,[row()]*3,None,NOW,CFG)
         self.assertEqual(len(radar.ranked(self.db,CFG,NOW)),1)

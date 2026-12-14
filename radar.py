@@ -109,9 +109,10 @@ def enrich(s,rows,now,known):
 
 def fetch_group(group,now,known):
     results=[]
+    misses=0
     for i,(name,s,url,last) in enumerate(group):
         if i:
-            time.sleep(0.55)
+            time.sleep(float(s.get('spacing',0.55)))
         try:
             data,tag=sources.fetch(url,last.get('etag',''))
             rows=list(sources.parse(s,data))
@@ -120,9 +121,14 @@ def fetch_group(group,now,known):
                 if detail_error:
                     last['detail_error']=detail_error
             results.append((name,s,tag,rows,None,last))
+            misses=0
         except Exception as e:
             results.append((name,s,'',[],e,last))
-            if getattr(e,'code',0) in (401,403,429) or isinstance(e,OSError) and not getattr(e,'code',0):
+            if isinstance(e,OSError) and not getattr(e,'code',0):
+                misses+=1
+            # One slow search is not an outage. Stop for this host on a rate limit or block,
+            # or after two network errors in a row, and leave the rest for the next run.
+            if getattr(e,'code',0) in (401,403,429) or misses>=2:
                 for n,src,endpoint,prev in group[i+1:]:
                     results.append((n,src,'',[],e,prev))
                 break
@@ -151,6 +157,13 @@ def collect(db,cfg,now):
             if s['kind']=='forum' and not s.get('no_enrich') and name in incomplete:
                 last['etag']=''
             groups[urlsplit(url).netloc].append((name,s,url,last))
+    for host,group in groups.items():
+        # A source with many searches can spread them over several runs: the longest
+        # waiting go first and the rest stay due for the next run.
+        cap=min((int(s['per_run']) for _,s,_,_ in group if s.get('per_run')),default=0)
+        if cap and len(group)>cap:
+            group.sort(key=lambda g:g[3].get('checked',0))
+            del group[cap:]
     with futures.ThreadPoolExecutor(max_workers=6) as pool:
         for results in pool.map(lambda g:fetch_group(g,now,known),groups.values()):
             for name,s,tag,rows,error,last in results:
