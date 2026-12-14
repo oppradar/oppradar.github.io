@@ -651,6 +651,28 @@ class Workflow(unittest.TestCase):
                 ('Small custom web app (MVP): user login, one core feature + admin dashboard','Build a small web app MVP with user login and an admin dashboard.')]):
             r=dict(row(body,link='https://www.freelancer.com/projects/k%d'%i),title=title,client_market='United States',client_budget='Budget: $250 - $750 USD')
             self.assertIsNotNone(rank.assess(rank.normal(r,src),NOW,CFG),title)
+    def test_agency_staffing_and_role_posts_blocked(self):
+        src=dict(name='Freelancer.com',kind='freelancer',buyer_board=True)
+        def fl(title,body,n,budget='Budget: $750 - $1500 USD'):
+            r=dict(row(body,link='https://www.freelancer.com/projects/'+n),title=title,client_market='United States',client_budget=budget)
+            return rank.assess(rank.normal(r,src),NOW,CFG)
+        roles=[('Email & CRM Specialist (Klaviyo + Salesforce)','Digital Agency looking for an experienced email and CRM specialist. Some of our clients run email marketing on Klaviyo and others run CRM and marketing on Salesforce. You will own email marketing and CRM for the accounts you work on.','Budget: $25 - $50/hr USD'),
+               ('Pivotal CRM Technical Administrator / Developer',"We're seeking a technically strong CRM Administrator / Developer to support a customer's existing Pivotal CRM environment. Administer, maintain, and troubleshoot the existing Pivotal CRM application.",'Budget: $1500 - $3000 USD'),
+               ('AI Developer for Automation Projects','We are looking for an experienced AI Developer to collaborate with our team on upcoming AI development and business automation projects. Workflow automation using n8n, Make or Zapier. This is initially a project-based opportunity with the potential for long-term collaboration.','Budget: $750 - $1500 USD'),
+               ('n8n Automation Specialist','Our studio needs an automation specialist to build n8n workflows. Join our team and work on client automations.','Budget: $750 - $1500 USD'),
+               ('Web Developer','Digital agency looking for a web developer to build websites for our clients on a white label basis.','Budget: $750 - $1500 USD')]
+        for i,(title,body,budget) in enumerate(roles):
+            self.assertIsNone(fl(title,body,'r%d'%i,budget),title)
+    def test_one_off_builds_not_mistaken_for_roles(self):
+        src=dict(name='Freelancer.com',kind='freelancer',buyer_board=True)
+        for i,(title,body) in enumerate([
+                ('Build an n8n workflow for lead follow-up','One-off job: build an n8n workflow that sends a follow-up email when a lead fills in my website form. Fixed price.'),
+                ('Website for my dental clinic','I run a dental clinic and need a new website with online booking. Open to long-term collaboration if it goes well.'),
+                ('AI Workflow Automation Specialist','I need an expert to automate my workflow using AI tools. Your task will involve setting up a system that searches a public court system and sends Outlook email alerts. Integrate with Outlook and Excel.'),
+                ('Build AI Marketing Intelligence Platform','We are an established digital marketing agency looking for an experienced developer to build a proprietary AI-powered performance intelligence platform. Integrate with the Meta Marketing API and GoHighLevel API. The project will commence in January.'),
+                ('Automate invoices with Zapier','Connect my invoicing tool to my accounting software with Zapier so invoices sync automatically. One project, fixed price.')]):
+            r=dict(row(body,link='https://www.freelancer.com/projects/g%d'%i),title=title,client_market='United States',client_budget='Budget: $250 - $750 USD')
+            self.assertIsNotNone(rank.assess(rank.normal(r,src),NOW,CFG),title)
     def test_one_off_projects_still_pass(self):
         for text in ('Need a new website for my plumbing business in Leeds. Budget £1,200, one-off project',
                      'Looking to hire someone to build a booking website for our clinic. Budget $1,500. Open to long-term collaboration if it goes well',

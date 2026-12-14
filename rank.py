@@ -45,6 +45,14 @@ NOT_BUILD=re.compile(r'\b(?:usability (?:review|test\w*)|beta test\w*|app tester
 # home IT setup, app or site testing, lead lists, ongoing admin roles and marketing hires.
 NOT_PROJECT=re.compile(r'\b(?:essays?|manuscripts?|beta.reading|ghostwrit\w*|thesis|dissertation|review posting|wi-?fi|starlink|apple mail|icloud|keychain|microsoft 365|office 365|youtube links?|adobe photoshop|photoshop (?:actions?|droplets?)|lead lists?|(?:crm )?administrators?|marketers?|promoters?|(?:weekly|monthly|ongoing|daily) (?:[\w&+-]+ ){0,3}(?:support|management|maintenance))\b|^(?:weekly|monthly|ongoing|daily)\b|^(?:test|testing)\b[^.]{0,40}\b(?:apps?|web ?sites?|sites?)\b')
 AGENCY_ROLE=re.compile(r'\bagency looking for an? (?:experienced )?[\w &/+-]{0,30}(?:specialist|manager|strategist|coordinator)\b')
+# Staffing and role posts: role-style titles, agencies hiring for their own clients, and team or ongoing wording.
+# A one-off or fixed-price signal in the post keeps a title like "Automation Specialist" in.
+ROLE_TITLE=re.compile(r'\b(?:specialists?|administrators?|coordinators?)\b')
+PROJECTS_TITLE=re.compile(r'\b(?:developers?|engineers?|programmers?) for (?:[\w&+/-]+ ){0,3}projects\b')
+# Evidence in the post that a "Specialist" or "Administrator" title is a job, not one client's one-off request.
+ROLE_EVIDENCE=re.compile(r"\b(?:our (?:team|clients|agency|company|customers)|we are (?:looking|seeking|hiring)|we.re (?:looking|seeking|hiring)|(?:looking|seeking) for an? (?:experienced|senior|strong)|\d\+? years|(?:key )?responsibilities|you will (?:own|manage|work)|(?:agency|studio|reseller|consultancy) (?:is )?(?:looking|seeking|hiring))\b")
+ONE_OFF=re.compile(r'\b(?:one.off|one.time|single project|fixed.price|one project)\b')
+STAFFING_WORDS=re.compile(r'\b(?:join our (?:growing )?team|collaborate with our (?:\w+ )?team|upcoming (?:[\w&+-]+ ){0,3}projects|ongoing (?:work|projects|basis|engagement)|on an ongoing basis|(?:some of )?our clients (?:run|use|have|are)|white.?label)\b')
 # Marketing headlines are junk unless they also name something to build or automate.
 MARKETING_HEAD=re.compile(r'\bmarketing\b')
 MARKETING_BUILD=re.compile(r'\b(?:automation|platform|intelligence|dashboard|software|tools?|crm|integration|workflow|build|develop\w*)\b')
@@ -252,6 +260,8 @@ def assess(post,now,cfg):
         return None  # agencies staffing their own client work
     if NOT_BUILD.search(head):
         return None
+    if post['kind'] not in TENDER_KINDS and not ONE_OFF.search(words) and (PROJECTS_TITLE.search(head) or (ROLE_TITLE.search(head) and ROLE_EVIDENCE.search(words[:700])) or STAFFING_WORDS.search(words[:600])):
+        return None  # staffing, agency-for-client and role posts, not one-off builds
     if post['kind'] in ('freelancer','pph') and (NOT_PROJECT.search(head) or (MARKETING_HEAD.search(head) and not MARKETING_BUILD.search(head)) or AGENCY_ROLE.search(words[:300])):
         return None  # essays, home IT, testing and marketing hires, not client builds
     if skills[:1]==['Apps & software'] and not (SKILL_RE['Apps & software'].search(head) or re.search(r'\b(?:apps?|application|platform|portal|api|software|system|saas|mvp|tracker|dashboard|ipad|iphone|android|ios)\b',head)):
