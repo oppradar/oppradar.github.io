@@ -53,6 +53,9 @@ jobs:
       - name: Run tests
         run: python3 -m unittest
 
+      - name: Start the run timer
+        run: python3 timing.py mark job_start
+
       - name: Collect and build the site
         env:
           GITHUB_TOKEN: ${{ github.token }}
@@ -61,7 +64,12 @@ jobs:
           RADAR_REDDIT_CLIENT_ID: ${{ secrets.RADAR_REDDIT_CLIENT_ID }}
           RADAR_REDDIT_CLIENT_SECRET: ${{ secrets.RADAR_REDDIT_CLIENT_SECRET }}
           RADAR_REDDIT_USER_AGENT: ${{ vars.RADAR_REDDIT_USER_AGENT }}
-        run: python3 -u radar.py site --data data --out public
+        run: |
+          python3 timing.py mark collector_start
+          status=0
+          python3 -u radar.py site --data data --out public || status=$?
+          python3 timing.py mark collector_end
+          exit $status
 
       # Static key: the binary and the model download only happen on a cache miss.
       - uses: actions/cache@v4
@@ -75,6 +83,7 @@ jobs:
         continue-on-error: true
         timeout-minutes: 5
         run: |
+          python3 timing.py mark model_start
           set -euo pipefail
           rm -rf llm
           mkdir -p llm
@@ -89,6 +98,7 @@ jobs:
           echo "6a1a2eb6d15622bf3c96857206351ba97e1af16c30d7a74ee38970e434e9407e  llm/model.gguf" | sha256sum -c -
           chmod +x llm/llama-b13265/llama-server
           test -x llm/llama-b13265/llama-server
+          python3 timing.py mark model_end
 
       - uses: actions/cache@v4
         with:
@@ -110,7 +120,16 @@ jobs:
           LLM_MODEL: llm/model.gguf
           SUMMARY_CACHE: data/summary_cache.json
           LLAMA_LOG: data/llama-server.log
-        run: python3 -u summaries.py --data data --out public
+        run: |
+          python3 timing.py mark summarise_start
+          status=0
+          python3 -u summaries.py --data data --out public || status=$?
+          python3 timing.py mark summarise_end
+          exit $status
+
+      - name: Start the publish timer
+        if: always()
+        run: python3 timing.py mark publish_start
 
       - uses: actions/upload-artifact@v4
         if: github.ref != 'refs/heads/main' && hashFiles('data/summary_report.json') != ''
@@ -125,6 +144,14 @@ jobs:
         if: github.ref == 'refs/heads/main'
         with:
           path: public
+
+      # Durations go to the run log and the step summary. A slow run only gets a warning.
+      - name: Report run time
+        if: always()
+        continue-on-error: true
+        run: |
+          python3 timing.py mark publish_end
+          python3 timing.py report
 
   deploy:
     needs: build
