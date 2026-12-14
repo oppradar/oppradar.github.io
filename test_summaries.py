@@ -58,28 +58,32 @@ class PostCheck(unittest.TestCase):
         line = "They want phase 1 deployed on Ubuntu 24.04 for $200 to $300."
         text, reason = summaries.accept(line, title, source)
         self.assertEqual(reason, "")
-        self.assertEqual(text, "Phase 1 deployed on Ubuntu 24.04 for $200 to $300.")
+        self.assertNotIn("$", text)
+        self.assertIn("Phase 1", text)
+        self.assertIn("24.04", text)
 
     def test_comma_grouped_money_matches(self):
         source = "The contract value is $100000."
         text, reason = summaries.accept("The contract value is $100,000.", "CRM platform", source)
-        self.assertEqual(reason, "")
-        self.assertTrue(text)
+        self.assertNotIn("$", text)
+        self.assertNotIn("100", text)
 
     def test_drops_an_invented_currency_amount(self):
         text, reason = summaries.accept("They want a portfolio site for $500.", "Portfolio",
                                         "Need a portfolio website to show my work.")
-        self.assertEqual(text, "")
-        self.assertIn("number", reason)
+        self.assertNotIn("$", text)
+        self.assertNotIn("500", text)
 
     def test_drops_a_currency_symbol_the_post_does_not_use(self):
         text, reason = summaries.accept("They want a £400 website.", "Shop project", "Budget $400 for the website build.")
-        self.assertEqual(text, "")
-        self.assertIn("currency", reason)
-        # The digit is in the post, but not as a price.
+        self.assertNotIn("£", text)
+        self.assertNotIn("400", text)
+        self.assertIn("website", text.lower())
+        # The digit is in the post, but not as a price. The price is removed.
         text, reason = summaries.accept("They want a $5 website.", "Shop project", "I need 5 pages on the website.")
-        self.assertEqual(text, "")
-        self.assertIn("currency", reason)
+        self.assertNotIn("$", text)
+        self.assertNotIn("5", text)
+        self.assertIn("website", text.lower())
 
     def test_a_number_in_the_title_counts(self):
         text, reason = summaries.accept("They want phase 1 of the clinic website audit.", "Phase 1 kickoff",
@@ -395,6 +399,64 @@ class Fallback(unittest.TestCase):
             "Gravity form specific and WordPress specific work.")
         self.assertEqual(text, "")
         self.assertIn("title", reason)
+
+    def test_keeps_an_inflection_and_rejects_a_new_entity(self):
+        text, reason = summaries.accept(
+            "Web designer for the choir.", "Choir site",
+            "Looking for someone to revamp my Squarespace site. Do you do web design?")
+        self.assertEqual(reason, "")
+        self.assertIn("designer", text.lower())
+        text, reason = summaries.accept(
+            "Full website recreation.", "Site rebuild",
+            "I need an existing website recreated in full.")
+        self.assertEqual(reason, "")
+        self.assertIn("recreation", text.lower())
+        text, reason = summaries.accept("Rodeo health tracker.", "Rodeo app",
+                                        "An app for horse registration and health documents.")
+        self.assertEqual(text, "")
+        self.assertIn("tracker", reason)
+        text, reason = summaries.accept("Matt", "Young folks site",
+                                        "Need to make a site for young folks.")
+        self.assertEqual(text, "")
+        self.assertIn("matt", reason)
+
+    def test_drops_a_model_line_that_loses_the_named_tool(self):
+        text, reason = summaries.accept(
+            "Secure Ubuntu VPS deployment.", "Secure n8n VPS Deployment",
+            "Deploy n8n on an Ubuntu VPS.")
+        self.assertEqual(text, "")
+        self.assertIn("tool", reason)
+        text, reason = summaries.accept(
+            "n8n on an Ubuntu VPS.", "Secure n8n VPS Deployment",
+            "Deploy n8n on an Ubuntu VPS.")
+        self.assertEqual(reason, "")
+        self.assertIn("n8n", text.lower())
+
+    def test_a_cached_model_line_is_cleaned_without_a_new_key(self):
+        cache = {
+            "n8n": {"v": summaries.PROMPT_VER, "reason": "model", "done": True,
+                    "summary": "Secure Ubuntu VPS Deployment"},
+            "price": {"v": summaries.PROMPT_VER, "reason": "model", "done": True,
+                      "summary": "Book and T-Shirt storefront with website, $10–30 USD"},
+            "tender": {"v": summaries.PROMPT_VER, "reason": "tender", "done": True,
+                       "summary": "Agri-Food Regulator, Ireland · €100,000 · closes 15 Jan"},
+        }
+        feed = {"items": [
+            {"id": "n8n", "title": "Secure n8n VPS Deployment", "excerpt": "Deploy n8n on Ubuntu."},
+            {"id": "price", "title": "Book and T-Shirt Storefront",
+             "excerpt": "Build a storefront. Budget $10-30 USD."},
+            {"id": "tender", "title": "Website CMS", "excerpt": "Agri-Food Regulator requires a website.",
+             "source": "TED"},
+        ]}
+        summaries.revalidate_cached(cache, feed)
+        self.assertEqual(cache["n8n"]["reason"], "title")
+        self.assertIn("n8n", cache["n8n"]["summary"].lower())
+        self.assertNotIn("Ubuntu", cache["n8n"]["summary"])
+        self.assertEqual(cache["price"]["reason"], "model")
+        self.assertNotIn("$", cache["price"]["summary"])
+        self.assertIn("storefront", cache["price"]["summary"].lower())
+        self.assertIn("€100,000", cache["tender"]["summary"])
+        self.assertEqual(summaries.PROMPT_VER, "v3")
 
     def test_turns_migrate_my_store_into_a_noun_phrase(self):
         source = "Please migrate my WooCommerce store to Shopify."

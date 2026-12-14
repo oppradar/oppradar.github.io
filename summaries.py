@@ -59,7 +59,7 @@ EXAMPLES = (
      "Squarespace site revamp for a rock choir"),
     ("Title: E-commerce site for taxidermy displays\n\nPost:\n"
      "Create a Shopify store to sell taxidermy plaques and displays. Budget $250 - $750.",
-     "Shopify store for taxidermy plaques and displays, $250–750"),
+     "Shopify store for taxidermy plaques and displays"),
     ("Title: Customer support chatbot\n\nPost:\n"
      "I need an AI chatbot that answers customer support messages on our website.",
      "AI chatbot for customer support messages"),
@@ -187,7 +187,28 @@ FRAME = {
     "with", "on", "in", "into", "from", "at", "by", "as", "is", "are", "be",
     "want", "wants", "need", "needs", "needed", "help", "helps", "someone",
     "somebody", "this", "that", "it", "its", "who", "tender",
+    "like", "using", "via", "across", "within", "without", "over", "under",
+    "between", "about", "per", "also", "just", "more", "other", "both", "your",
+    "our", "than", "then", "up", "out", "all", "any", "each", "where", "when",
+    "while", "plus", "including", "such", "same", "another", "through", "around",
+    "after", "before",
 }
+# Irregular pairs. Each side is grounded when the other is in the post.
+IRREGULAR = {"built": "build", "made": "make", "paid": "pay"}
+# A platform named in the title must stay in the model line. "make" alone is a verb.
+TOOL_RE = re.compile(
+    r"(?i)\b(n8n|shopify|wordpress|webflow|bubble|zapier|airtable|kajabi|opencart|"
+    r"squarespace|woocommerce|wix|hubspot|elementor|gohighlevel|integromat|make\.com)\b"
+)
+PRICE_RE = re.compile(
+    r"(?i)(?:us\$|nz\$|a\$|c\$|[$£€₹])\s*\d[\d,]*(?:\.\d+)?(?:\s*[kK])?"
+    r"(?:\s*(?:[-–—]|to)\s*(?:(?:us\$|nz\$|a\$|c\$|[$£€₹])\s*)?\d[\d,]*(?:\.\d+)?(?:\s*[kK])?)?"
+    r"(?:\s*/\s*(?:hr|hour))?"
+    r"(?:\s*(?:usd|gbp|eur|aud|cad|nzd|inr))?"
+    r"|\b\d[\d,]*(?:\.\d+)?(?:\s*[kK])?(?:\s*(?:[-–—]|to)\s*\d[\d,]*(?:\.\d+)?)?(?:\s*/\s*(?:hr|hour))?\s*"
+    r"(?:usd|gbp|eur|aud|cad|nzd|inr|dollars?|pounds?|euros?)\b"
+    r"|[$£€]\s*/\s*(?:hr|hour)"
+)
 TENDER_SOURCES = {"contracts finder", "find a tender", "ted", "freetender", "canadabuys"}
 
 
@@ -219,15 +240,79 @@ def content_words(text):
     return re.findall(r"[a-z0-9]+", (text or "").casefold())
 
 
+def word_forms(word):
+    """Spelling variants of one word: plurals, -ing/-ed, -er, and -ion."""
+    w = (word or "").casefold()
+    forms = {w, stem(w)}
+    if w in IRREGULAR:
+        forms.add(IRREGULAR[w])
+    if len(w) > 6 and w.endswith("ion"):
+        root = w[:-3]
+        forms.add(root)
+        if root.endswith("t"):
+            forms.add(root + "e")
+        else:
+            forms.add(root + "t")
+            if root.endswith("s") and len(root) > 4:
+                forms.add(root[:-1] + "t")
+    for suf, extra in (("ing", "e"), ("ed", "e"), ("er", ""), ("or", ""), ("ment", "")):
+        if len(w) > len(suf) + 3 and w.endswith(suf):
+            root = w[:-len(suf)]
+            forms.add(root)
+            forms.add(stem(root))
+            if extra:
+                forms.add(root + extra)
+    return {form for form in forms if form}
+
+
+def known_forms(source):
+    text = source or ""
+    words = set(content_words(text))
+    words.update(content_words(text.replace("-", "")))
+    known = set()
+    for word in words:
+        known.update(word_forms(word))
+    return known
+
+
 def ungrounded(summary, source):
     """First content word in the summary whose stem is not in the post, or ''."""
-    known = {stem(word) for word in content_words(source)}
+    known = known_forms(source)
     for word in content_words(summary):
-        if word.isdigit() or word in FRAME or stem(word) in FRAME:
+        if word.isdigit() or len(word) <= 1 or word in FRAME or stem(word) in FRAME:
             continue
-        if stem(word) not in known:
+        if not (word_forms(word) & known):
             return word
     return ""
+
+
+def named_tools(text):
+    return {match.group(1).casefold() for match in TOOL_RE.finditer(text or "")}
+
+
+def tool_problem(line, title, body):
+    """A platform named in the title has to appear in the model line."""
+    if named_tools(title) - named_tools(line):
+        return "dropped a named tool"
+    return ""
+
+
+def strip_prices(text):
+    """Remove currency amounts. Phase numbers and versions stay."""
+    original = text or ""
+    cleaned = PRICE_RE.sub(" ", original)
+    if cleaned == original:
+        return re.sub(r"\s+", " ", original).strip()
+    cleaned = re.sub(r"\(\s*\)", " ", cleaned)
+    cleaned = re.sub(r"\(\s*,\s*", "(", cleaned)
+    cleaned = re.sub(r",\s*\)", ")", cleaned)
+    cleaned = re.sub(r",\s*,", ",", cleaned)
+    cleaned = re.sub(r"\s+", " ", cleaned)
+    cleaned = re.sub(r"\s+([,.;:])", r"\1", cleaned)
+    cleaned = re.sub(r"\(\s*\)", "", cleaned)
+    cleaned = cleaned.strip(" ,;:.-–—")
+    cleaned = re.sub(r"(?i)\s+for$", "", cleaned)
+    return cleaned.strip(" ,;:.-–—")
 
 
 def role_blocked(kind, title, body):
@@ -525,20 +610,24 @@ def accept(summary, title, source):
         return "", "too long"
     if _plain(line) == _plain(title) or overlaps_title(line, title):
         return "", "repeats the title"
+    line = strip_prices(line)
+    if not line or not re.search(r"[A-Za-z]", line):
+        return "", "empty"
+    if _plain(line) == _plain(title) or overlaps_title(line, title):
+        return "", "repeats the title"
     for match in NUM.finditer(line):
         token = canon(match.group())
         if not number_present(token, blob):
             return "", "number %s not in the post" % match.group()
-    source_money = currency_amounts(blob)
-    for amount in currency_amounts(line):
-        if amount not in source_money:
-            return "", "currency amount not in the post"
     missing = ungrounded(line, blob)
     # "migration" is the noun form of "migrate" when the post already says migrate.
     if missing == "migration" and re.search(r"(?i)\bmigrat", blob):
         missing = ""
     if missing:
         return "", "word %s not in the post" % missing
+    problem = tool_problem(line, title, source)
+    if problem:
+        return "", problem
     return line, ""
 
 
@@ -680,6 +769,27 @@ def embed(data):
     for ch in "<>&":
         payload = payload.replace(ch, "\\u%04x" % ord(ch))
     return payload
+
+
+def revalidate_cached(cache, feed, texts=None):
+    """Fix stored model lines in place. Prices are cut. A dropped tool becomes the title."""
+    texts = texts or {}
+    for item in feed.get("items") or []:
+        entry = cache.get(item.get("id"))
+        if not isinstance(entry, dict) or entry.get("reason") != "model":
+            continue
+        title = item.get("title") or ""
+        body = (texts.get(item.get("id")) or item.get("excerpt") or "")
+        text = strip_prices(entry.get("summary") or "")
+        if (not text or not re.search(r"[A-Za-z]", text) or tool_problem(text, title, body)
+                or _plain(text) == _plain(title) or overlaps_title(text, title)):
+            line, via = choose_fallback(title, body)
+            entry["summary"] = line
+            entry["reason"] = via
+            entry["backup"] = BACKUP_MARK
+            entry["done"] = True
+            continue
+        entry["summary"] = text
 
 
 def apply_cache(feed, cache):
@@ -910,6 +1020,7 @@ def run(argv):
                               buyer=item.get("buyer") or "", countries=item.get("countries") or [],
                               deadline=item.get("deadline") or "", amounts=item.get("amounts") or []))
         cache, stats, rows = summarise_with_model(leads, cache, args.server, args.model, args.port, max_new)
+        revalidate_cached(cache, feed, texts)
         try:
             save_cache(cache_path, cache)
         except Exception as err:
