@@ -23,15 +23,15 @@ class PostCheck(unittest.TestCase):
             self.assertEqual(reason, "empty")
 
     def test_keeps_a_plain_sentence(self):
-        text, reason = summaries.accept("They want a website built for the shop.", TITLE, POST)
+        text, reason = summaries.accept("They want a website for the shop.", TITLE, POST)
         self.assertEqual(reason, "")
-        self.assertEqual(text, "They want a website built for the shop.")
+        self.assertEqual(text, "They want a website for the shop.")
 
     def test_strips_a_label_and_uses_the_first_line(self):
-        raw = "Summary: They want a website built for the shop.\nThe budget is $99999."
+        raw = "Summary: They want a website for the shop.\nThe budget is $99999."
         text, reason = summaries.accept(raw, TITLE, POST)
         self.assertEqual(reason, "")
-        self.assertEqual(text, "They want a website built for the shop.")
+        self.assertEqual(text, "They want a website for the shop.")
 
     def test_too_long(self):
         text, reason = summaries.accept(" ".join(["word"] * 30), TITLE, POST)
@@ -62,7 +62,7 @@ class PostCheck(unittest.TestCase):
 
     def test_comma_grouped_money_matches(self):
         source = "The contract value is $100000."
-        text, reason = summaries.accept("The stated budget is $100,000.", "CRM platform", source)
+        text, reason = summaries.accept("The contract value is $100,000.", "CRM platform", source)
         self.assertEqual(reason, "")
         self.assertTrue(text)
 
@@ -90,6 +90,32 @@ class PostCheck(unittest.TestCase):
         self.assertEqual(summaries.accept("They want a website built. ✨", TITLE, POST)[1], "emoji")
         self.assertEqual(summaries.accept("Can you build the website?", TITLE, POST)[1], "asks a question")
 
+    def test_drops_a_word_the_post_does_not_say(self):
+        hiring = "Hiring Now! Investment Banking Analyst 100 USD/hr. Remote contract with Turing."
+        text, reason = summaries.accept("They want an Investment Banking Analyst position.", "Investment Banking Analyst", hiring)
+        self.assertEqual(text, "")
+        self.assertIn("position", reason)
+        notice = "Tender from Financial Services Compensation Scheme in United Kingdom."
+        text, reason = summaries.accept("They need to submit a tender for a Legal LLM AI solution.",
+                                        "FSCS586 Legal LLM AI Solution", notice)
+        self.assertEqual(text, "")
+        self.assertIn("submit", reason)
+        post = ("give some young folks some paid opportunities. "
+                "Anyone got a web developer they'd recommend? Need to make a site for")
+        text, reason = summaries.accept(
+            "They need a web developer recommendation for a site for young people to get paid work.",
+            "Anyone got a web developer they'd recommend?", post)
+        self.assertEqual(text, "")
+        self.assertTrue("people" in reason or "work" in reason or "recommendation" in reason)
+
+    def test_stemming_keeps_plurals_and_endings(self):
+        text, reason = summaries.accept("They want web designers.", "Web designer", "Need a web designer.")
+        self.assertEqual(reason, "")
+        self.assertEqual(text, "They want web designers.")
+        text, reason = summaries.accept("They want a website designed and developing.", "Website",
+                                        "Please design and develop a website.")
+        self.assertEqual(reason, "")
+
     def test_copied_example_is_dropped(self):
         text, reason = summaries.accept("They want customers to book a table.", TITLE, POST)
         self.assertEqual(text, "")
@@ -98,6 +124,57 @@ class PostCheck(unittest.TestCase):
         source = "Customers should book a table online."
         text, reason = summaries.accept("They want customers to book a table.", "Booking", source)
         self.assertEqual(reason, "")
+
+
+class TendersAndRoles(unittest.TestCase):
+    def test_tender_title_is_a_template_and_skips_the_model(self):
+        calls = []
+
+        def infer(item):
+            calls.append(item["id"])
+            return "They need to submit a tender."
+
+        item = dict(id="t", title="CA18812 - Customer Relationship Management Platform (CRM)",
+                    text="Appoint a supplier to design a CRM.", source="Contracts Finder", kind="tenders")
+        cache, stats, rows = summaries.fill([item], {}, infer)
+        self.assertEqual(calls, [])
+        self.assertEqual(rows[0]["summary"], "They want Customer Relationship Management Platform (CRM).")
+        self.assertLessEqual(len(rows[0]["summary"].split()), 24)
+        self.assertNotIn("CA18812", rows[0]["summary"])
+        self.assertEqual(stats["kept"], 1)
+        code = summaries.tender_line("FSCS586 Legal LLM AI Solution")
+        self.assertEqual(code, "They want Legal LLM AI Solution.")
+        contract = summaries.tender_line(
+            "Contract for the Design, Development, Migration, Hosting and Support for Visit County Durham")
+        self.assertTrue(contract.startswith("They want Design, Development"))
+        self.assertLessEqual(len(contract.split()), 24)
+        long = summaries.tender_line(" ".join(["website"] * 40))
+        self.assertLessEqual(len(long.split()), 24)
+        self.assertTrue(long.endswith("."))
+
+    def test_role_posts_are_skipped_and_one_offs_are_not(self):
+        calls = []
+
+        def infer(item):
+            calls.append(item["id"])
+            return "They want a website for the shop."
+
+        role = dict(id="r", title="Automation Specialist",
+                    text="We are looking for an experienced specialist to join our team.",
+                    kind="freelancer", source="Freelancer.com")
+        cache, stats, _rows = summaries.fill([role], {}, infer)
+        self.assertEqual(calls, [])
+        self.assertEqual(cache["r"]["summary"], "")
+        self.assertEqual(cache["r"]["reason"], "role")
+        self.assertEqual(stats["dropped"], 1)
+        one = dict(id="o", title="Automation Specialist",
+                   text="One-off fixed-price website for the shop. We are looking for an experienced specialist.",
+                   kind="freelancer", source="Freelancer.com")
+        summaries.fill([one], {}, infer)
+        self.assertEqual(calls, ["o"])
+        tender = dict(id="ted", title="Lowestoft Town Hall Website Design and Development",
+                      text="Tender from the council.", kind="ted", source="TED")
+        self.assertFalse(summaries.role_blocked("ted", tender["title"], tender["text"]))
 
 
 class Cache(unittest.TestCase):
@@ -115,12 +192,12 @@ class Cache(unittest.TestCase):
 
         def infer(item):
             calls.append(item["id"])
-            return "They want a website built for the shop."
+            return "They want a website for the shop."
 
         cache, stats, rows = summaries.fill([lead()], {}, infer)
         self.assertEqual(calls, ["a"])
         self.assertEqual(stats["kept"], 1)
-        self.assertEqual(rows[0]["summary"], "They want a website built for the shop.")
+        self.assertEqual(rows[0]["summary"], "They want a website for the shop.")
         cache, stats, rows = summaries.fill([lead()], cache, infer)
         self.assertEqual(calls, ["a"])
         self.assertEqual(stats["cached"], 1)
@@ -139,7 +216,7 @@ class Cache(unittest.TestCase):
 
         def infer(item):
             again.append(item["id"])
-            return "They want a website built for the shop."
+            return "They want a website for the shop."
 
         summaries.fill([lead()], cache, infer)
         self.assertEqual(again, [])
@@ -157,7 +234,7 @@ class Cache(unittest.TestCase):
 
         def infer(item):
             calls.append(item["id"])
-            return "They want a website built for the shop."
+            return "They want a website for the shop."
 
         leads = [lead(str(i)) for i in range(5)]
         summaries.fill(leads, {}, infer, max_new=2)
@@ -170,7 +247,7 @@ class Cache(unittest.TestCase):
         def infer(item):
             if item["id"] == "a":
                 raise RuntimeError("down")
-            return "They want a website built for the shop."
+            return "They want a website for the shop."
 
         cache, stats, rows = summaries.fill([lead("a"), lead("b")], {}, infer)
         self.assertEqual(stats["failed"], 1)
@@ -206,7 +283,7 @@ class FailOpen(unittest.TestCase):
             self.assertIn("const data=", before)
 
     def test_a_full_cache_does_not_start_the_model(self):
-        cache = {"a": {"v": summaries.PROMPT_VER, "summary": "They want a website built for the shop.", "reason": ""}}
+        cache = {"a": {"v": summaries.PROMPT_VER, "summary": "They want a website for the shop.", "reason": ""}}
         _cache, stats, rows = summaries.summarise_with_model([lead()], cache, "/no/such/llama-server", "/no/such/model.gguf", 8099, 40)
         self.assertEqual((stats["cached"], stats["new"], rows), (1, 0, []))
 
@@ -214,15 +291,15 @@ class FailOpen(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             data, out, _feed = self.page(tmp, [{"id": "a", "title": TITLE, "excerpt": POST}])
             summaries.save_cache(data / "summary_cache.json", {
-                "a": {"v": summaries.PROMPT_VER, "summary": "They want a website built for the shop.", "reason": ""}})
+                "a": {"v": summaries.PROMPT_VER, "summary": "They want a website for the shop.", "reason": ""}})
             code = summaries.run(["--data", str(data), "--out", str(out),
                                   "--server", "/bin/false", "--model", "/bin/false"])
             # /bin/false is not a model file, so inference never starts.
             self.assertEqual(code, 0)
             got = json.loads((out / "feed.json").read_text(encoding="utf8"))
-            self.assertEqual(got["items"][0]["summary"], "They want a website built for the shop.")
+            self.assertEqual(got["items"][0]["summary"], "They want a website for the shop.")
             page = (out / "index.html").read_text(encoding="utf8")
-            self.assertIn("They want a website built for the shop.", page)
+            self.assertIn("They want a website for the shop.", page)
             self.assertEqual(page.count("</script>"), 1)
 
     def test_summary_text_cannot_close_the_script(self):

@@ -21,10 +21,12 @@ import time
 import urllib.request
 from pathlib import Path
 
+import rank
+
 ROOT = Path(__file__).resolve().parent
 
 # Qwen2.5-1.5B-Instruct Q4_K_M. Apache-2.0. Pinned llama.cpp build b13265.
-PROMPT_VER = "s1"
+PROMPT_VER = "s2"
 MAX_NEW = 40                  # new leads inferred per run
 PER_LEAD_TIMEOUT = 25         # seconds for one completion
 WALL_BUDGET = 200             # seconds of inference, then stop and keep the site
@@ -140,6 +142,114 @@ def _plain(text):
     return " ".join(re.sub(r"[^a-z0-9]+", " ", (text or "").casefold()).split())
 
 
+# Words that may appear in a summary even when the post does not say them.
+# Everything else has to be in the title or the body, after light stemming.
+FRAME = {
+    "a", "an", "the", "they", "them", "their", "to", "for", "of", "and", "or",
+    "with", "on", "in", "into", "from", "at", "by", "as", "is", "are", "be",
+    "want", "wants", "need", "needs", "needed", "help", "helps", "someone",
+    "somebody", "this", "that", "it", "its", "who",
+}
+TENDER_SOURCES = {"contracts finder", "find a tender", "ted", "freetender"}
+
+
+def stem(word):
+    """Case-folded stem: plural, -ing and -ed only."""
+    w = (word or "").casefold()
+    if len(w) > 5 and w.endswith("ing"):
+        w = w[:-3]
+        if len(w) > 2 and w[-1] == w[-2]:
+            w = w[:-1]
+        return w
+    if len(w) > 4 and w.endswith("ied"):
+        return w[:-3] + "y"
+    if len(w) > 4 and w.endswith("ed"):
+        w = w[:-2]
+        if len(w) > 2 and w[-1] == w[-2]:
+            w = w[:-1]
+        return w
+    if len(w) > 4 and w.endswith("ies"):
+        return w[:-3] + "y"
+    if len(w) > 4 and w.endswith(("ses", "xes", "zes", "ches", "shes")):
+        return w[:-2]
+    if len(w) > 3 and w.endswith("s") and not w.endswith("ss"):
+        return w[:-1]
+    return w
+
+
+def content_words(text):
+    return re.findall(r"[a-z0-9]+", (text or "").casefold())
+
+
+def ungrounded(summary, source):
+    """First content word in the summary whose stem is not in the post, or ''."""
+    known = {stem(word) for word in content_words(source)}
+    for word in content_words(summary):
+        if word.isdigit() or word in FRAME or stem(word) in FRAME:
+            continue
+        if stem(word) not in known:
+            return word
+    return ""
+
+
+def role_blocked(kind, title, body):
+    """True when rank.assess would drop this as a staffing or role post.
+
+    Same patterns and the same one-off exception. Tenders are exempt there too.
+    """
+    if kind in rank.TENDER_KINDS:
+        return False
+    title = title or ""
+    body = body or ""
+    content = body if body.startswith(title) else title + " " + body
+    folded = content.casefold().replace("’", "'")
+    head = title.casefold()
+    words = rank.NEGATED.sub(" ", rank.TAGS.sub(")", folded))
+    if rank.ONE_OFF.search(words):
+        return False
+    return bool(
+        rank.PROJECTS_TITLE.search(head)
+        or (rank.ROLE_TITLE.search(head) and rank.ROLE_EVIDENCE.search(words[:700]))
+        or rank.STAFFING_WORDS.search(words[:600]))
+
+
+def is_tender(lead):
+    if (lead.get("kind") or "") in rank.TENDER_KINDS:
+        return True
+    source = (lead.get("source") or "").split(" / ")[0].casefold()
+    return source in TENDER_SOURCES
+
+
+def tender_line(title):
+    """'They want <title>.' with reference codes and tender boilerplate removed."""
+    text = re.sub(r"[\U0001F000-\U0001FAFF\u2600-\u27BF]", " ", title or "")
+    text = re.sub(r"\b[A-Z]{1,10}\d{2,}\b", " ", text)
+    text = re.sub(r"\b\d{2,}[A-Z]{1,10}\b", " ", text)
+    text = re.sub(r"^[A-Z]{2,5}\s*[-–—]\s*", "", text.strip())
+    text = re.sub(
+        r"(?i)\b(?:requests? for tenders?|invitations? to tender|tenders?|contracts?) for(?: the provision of)?(?: the)?\b",
+        " ",
+        text,
+    )
+    text = re.sub(r"\s+", " ", text).strip(" \t-–—:|/")
+    words = text.split()[:22]  # "They want" makes 24
+    thing = " ".join(words).strip(" .,;:-")
+    if not thing:
+        return ""
+    return "They want %s." % thing
+
+
+def settle(lead):
+    """A summary that does not need the model, or None when the model should write it."""
+    title = lead.get("title") or ""
+    text = lead.get("text") or ""
+    if role_blocked(lead.get("kind") or "", title, text):
+        return "", "role"
+    if is_tender(lead):
+        return accept(tender_line(title), title, text)
+    return None
+
+
 def accept(summary, title, source):
     """Return (sentence, '') to show, or ('', reason) to show nothing."""
     line = clean_summary(summary)
@@ -167,6 +277,9 @@ def accept(summary, title, source):
     for amount in currency_amounts(line):
         if amount not in source_money:
             return "", "currency amount not in the post"
+    missing = ungrounded(line, blob)
+    if missing:
+        return "", "word %s not in the post" % missing
     return line, ""
 
 
@@ -195,23 +308,43 @@ def cached(entry):
     return isinstance(entry, dict) and entry.get("v") == PROMPT_VER and "summary" in entry
 
 
+def _remember(cache, stats, rows, lead, shown, reason, seconds):
+    cache[lead["id"]] = dict(v=PROMPT_VER, summary=shown, reason=reason, at=int(time.time()))
+    stats["new"] += 1
+    if shown:
+        stats["kept"] += 1
+        print("summary %s kept %.2fs %s" % (lead["id"], seconds, shown), flush=True)
+    else:
+        stats["dropped"] += 1
+        print("summary %s dropped %.2fs %s" % (lead["id"], seconds, reason), flush=True)
+    rows.append(dict(id=lead["id"], title=lead.get("title") or "", post=(lead.get("text") or "")[:500],
+                     summary=shown, dropped=reason, seconds=seconds))
+
+
 def fill(leads, cache, infer, max_new=MAX_NEW, wall=WALL_BUDGET):
     """Summarise leads that are not cached yet. Never raises.
 
     infer(lead) returns the raw model text, or raises on a timeout or error.
+    Pass infer=None to settle tenders and role posts without calling a model.
     A raised error is not cached, so the next run can try that lead again.
     A dropped sentence is cached, so a bad line is not retried every run.
     """
     stats = dict(new=0, kept=0, dropped=0, failed=0, cached=0, pending=0)
     rows = []
-    pending = []
+    model_queue = []
     for lead in leads:
         if cached(cache.get(lead["id"])):
             stats["cached"] += 1
-        else:
-            pending.append(lead)
-    todo = pending[:max_new]
-    stats["pending"] = max(0, len(pending) - len(todo))
+            continue
+        settled = settle(lead)
+        if settled is None:
+            model_queue.append(lead)
+            continue
+        _remember(cache, stats, rows, lead, settled[0], settled[1], 0.0)
+    todo = model_queue[:max_new]
+    stats["pending"] = max(0, len(model_queue) - len(todo))
+    if infer is None:
+        return cache, stats, rows
     started = time.monotonic()
     for lead in todo:
         if wall is not None and time.monotonic() - started > wall:
@@ -225,17 +358,8 @@ def fill(leads, cache, infer, max_new=MAX_NEW, wall=WALL_BUDGET):
             print("summary %s failed: %s" % (lead["id"], err), flush=True)
             continue
         seconds = round(time.perf_counter() - t0, 2)
-        stats["new"] += 1
         shown, reason = accept(raw, lead.get("title") or "", lead.get("text") or "")
-        cache[lead["id"]] = dict(v=PROMPT_VER, summary=shown, reason=reason, at=int(time.time()))
-        if shown:
-            stats["kept"] += 1
-            print("summary %s kept %.2fs %s" % (lead["id"], seconds, shown), flush=True)
-        else:
-            stats["dropped"] += 1
-            print("summary %s dropped %.2fs %s" % (lead["id"], seconds, reason), flush=True)
-        rows.append(dict(id=lead["id"], title=lead.get("title") or "", post=(lead.get("text") or "")[:500],
-                         summary=shown, dropped=reason, seconds=seconds))
+        _remember(cache, stats, rows, lead, shown, reason, seconds)
     return cache, stats, rows
 
 
@@ -281,11 +405,11 @@ def source_text(item, texts):
     return body
 
 
-def post_texts(db_path):
-    texts = {}
+def stored_posts(db_path):
+    found = {}
     db_path = Path(db_path)
     if not db_path.is_file():
-        return texts
+        return found
     try:
         uri = "file:%s?mode=ro" % db_path.resolve().as_posix()
         con = sqlite3.connect(uri, uri=True, timeout=2)
@@ -293,14 +417,14 @@ def post_texts(db_path):
             for row in con.execute("SELECT id, data FROM posts"):
                 try:
                     post = json.loads(row[1])
-                    texts[row[0]] = post.get("text") or ""
+                    found[row[0]] = dict(text=post.get("text") or "", kind=post.get("kind") or "")
                 except Exception:
                     continue
         finally:
             con.close()
     except Exception as err:
         print("Summaries: could not read stored posts (%s); using excerpts" % err, flush=True)
-    return texts
+    return found
 
 
 def server_ready(binary, model):
@@ -365,14 +489,18 @@ def _skipped(cache, server_seconds=None):
 
 
 def summarise_with_model(leads, cache, binary, model, port, max_new):
-    """Start llama.cpp, fill the cache, and always stop the server."""
-    # A quiet 15-minute run usually has nothing new. Do not load the model then.
-    if not [lead for lead in leads if not cached(cache.get(lead["id"]))][:max_new]:
-        print("Summaries: nothing new to write", flush=True)
-        return _skipped(cache)
+    """Start llama.cpp, fill the cache, and always stop the server.
+
+    Tenders and role posts are settled without the model. The server starts
+    only when a lead still needs a sentence.
+    """
+    needs = [lead for lead in leads if not cached(cache.get(lead["id"])) and settle(lead) is None][:max_new]
+    if not needs:
+        print("Summaries: no model calls", flush=True)
+        return fill(leads, cache, None, max_new=max_new)
     if not server_ready(binary, model):
         print("Summaries skipped: llama.cpp binary or model file is missing", flush=True)
-        return _skipped(cache)
+        return fill(leads, cache, None, max_new=max_new)
     threads = os.environ.get("LLAMA_THREADS", "4")
     log_path = os.environ.get("LLAMA_LOG", os.devnull)
     cmd = [binary, "-m", model, "--host", "127.0.0.1", "--port", str(port),
@@ -401,7 +529,9 @@ def summarise_with_model(leads, cache, binary, model, port, max_new):
         started = round(time.perf_counter() - t0, 2)
         if not up:
             print("Summaries skipped: llama.cpp did not become ready (%.2fs)" % started, flush=True)
-            return _skipped(cache, started)
+            cache, stats, rows = fill(leads, cache, None, max_new=max_new)
+            stats["server_seconds"] = started
+            return cache, stats, rows
         print("Summaries: model ready in %.2fs" % started, flush=True)
         cache, stats, rows = fill(leads, cache, make_infer(port), max_new=max_new)
         stats["server_seconds"] = started
@@ -443,11 +573,15 @@ def run(argv):
             print("Summaries skipped: no feed.json", flush=True)
             return 0
         feed = json.loads(feed_path.read_text(encoding="utf8"))
-        texts = post_texts(args.data / "radar.sqlite")
+        stored = stored_posts(args.data / "radar.sqlite")
+        texts = {key: row["text"] for key, row in stored.items()}
         leads = []
         for item in feed.get("items") or []:
-            if item.get("id"):
-                leads.append(dict(id=item["id"], title=item.get("title") or "", text=source_text(item, texts)))
+            if not item.get("id"):
+                continue
+            saved = stored.get(item["id"]) or {}
+            leads.append(dict(id=item["id"], title=item.get("title") or "", text=source_text(item, texts),
+                              kind=saved.get("kind") or "", source=item.get("source") or ""))
         cache, stats, rows = summarise_with_model(leads, cache, args.server, args.model, args.port, max_new)
         try:
             save_cache(cache_path, cache)
