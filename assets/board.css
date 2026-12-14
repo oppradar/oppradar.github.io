@@ -263,6 +263,10 @@ form input::placeholder,textarea::placeholder{color:var(--soft)}
 form .tick,form .hint,form .actions,form .wide,form .lede{grid-column:1/-1}
 .tick{display:flex;gap:10px;align-items:center}
 .tick input{width:18px;height:18px;accent-color:#154766;margin:0}
+/* Hide-small-jobs checkbox: plain text under the lanes */
+.hideSmall{display:flex;align-items:center;gap:10px;margin:12px 0 0;font-size:.9rem;font-weight:560;color:var(--body);cursor:pointer;width:max-content;max-width:100%}
+.hideSmall[hidden]{display:none}
+.hideSmall input{width:18px;height:18px;accent-color:#154766;margin:0;flex:none}
 #contents form .hint{margin:-10px 0 0 28px;font-size:.82rem}
 form .actions{margin-top:4px}
 #contents form .lede{margin:0}

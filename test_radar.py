@@ -588,6 +588,38 @@ class Workflow(unittest.TestCase):
         self.assertEqual(publish.budget_range(['$750 - $1,500 USD']),(750,1500))
         self.assertEqual(publish.budget_range(['$750 - $1,500'],'AUD'),(488,975))
         self.assertIsNone(publish.budget_range(['$60/hr']))
+    def test_hide_small_jobs_threshold_data(self):
+        """The board hides a fixed budget whose top figure, in approximate US dollars, is under meta.min_budget."""
+        self.assertEqual(CFG['site']['min_budget_usd'],250)
+        under=lambda amounts,code='':(publish.budget_usd(amounts,code) or 10**9)<250
+        # Top of the range decides: "$30 - $250" stays, "$10 - $30" goes.
+        self.assertFalse(under(['$30 - $250']))
+        self.assertTrue(under(['$10 - $30']))
+        # Other currencies use the same rates as high ticket.
+        self.assertTrue(under(['£150 - £190']))       # 190 x 1.27 = about $241
+        self.assertFalse(under(['£20 - £250'],'GBP'))  # about $318
+        self.assertTrue(under(['€200']))               # about $216
+        self.assertFalse(under(['€240']))              # about $259
+        self.assertTrue(under(['A$300']))              # about $195
+        self.assertFalse(under(['A$400']))             # about $260
+        self.assertTrue(under(['C$300']))              # about $219
+        self.assertFalse(under(['C$400']))             # about $292
+        self.assertTrue(under(['NZ$400']))             # about $240
+        self.assertFalse(under(['NZ$450']))            # about $270
+        self.assertTrue(under(['$10 - $30'],'NZD'))
+        self.assertEqual(publish.budget_usd(['A$400']),publish.budget_range(['A$400'])[1])  # one conversion for both
+        # Hourly rates and missing budgets are never hidden: they have no project total.
+        self.assertIsNone(publish.budget_usd(['$15 - $25/hr']))
+        self.assertIsNone(publish.budget_usd([]))
+        self.assertFalse(under(['$15 - $25/hr']))
+    def test_hide_small_jobs_control(self):
+        board=(radar.ROOT/'assets'/'board.js').read_text(encoding='utf8')
+        page=(radar.ROOT/'site.html').read_text(encoding='utf8')
+        self.assertIn('id="hideSmall"',page)
+        self.assertNotIn('name="serious"',page)  # one control, not a copy in the filter dialog
+        self.assertIn("'Hide jobs under $'+min.toLocaleString('en-US')+' ('+hiddenSmall+' hidden)'",board)
+        self.assertIn("p.budget_usd<data.meta.min_budget",board)  # the threshold comes from feed meta, not a second constant
+        self.assertNotIn('250',re.sub(r"\$\{?250\}?",'',board.split('const small=')[1].split('\n')[0]))
     def test_high_ticket_in_feed(self):
         radar.ingest(self.db,[row('Need someone to build a CRM and client portal for our firm. Budget $5,000',link='https://example.org/big'),
                               row(link='https://example.org/small')],None,NOW,CFG)

@@ -16,6 +16,7 @@ TOOLS={'Airtable':r'\bairtable\b','WordPress':r'\bwordpress\b','Webflow':r'\bweb
        'UiPath':r'uipath','Apollo':r'apollo\.io|\bapollo\b','Clay':r'clay\.com'}
 # Rough conversion for the budget filter only. Cards always show the original figures.
 TO_USD={'$':1,'usd':1,'us$':1,'£':1.27,'gbp':1.27,'€':1.08,'eur':1.08,'₹':0.012,'inr':0.012,'cad':0.73,'aud':0.65,'nzd':0.60,'a$':0.65,'c$':0.73,'nz$':0.60}
+CURRENCY=r'\b(?:us|nz|a|c)\$|[$£€₹]|\b(?:usd|gbp|eur|inr|cad|aud|nzd)\b'
 MARKETPLACES=('freelancer.com','upwork.com','fiverr.com','peopleperhour.com','contra.com')
 
 def budget_usd(amounts,code=''):
@@ -24,7 +25,7 @@ def budget_usd(amounts,code=''):
     for a in amounts:
         if re.search(r'/|\bper\b',a,re.I):
             continue
-        cur=re.search(r'us\$|[$£€₹]|\b(?:usd|gbp|eur|inr|cad|aud)\b',a,re.I)
+        cur=re.search(CURRENCY,a,re.I)
         if not cur:
             continue
         for num,k in re.findall(r'(\d[\d,]*(?:\.\d+)?)\s?([kK])?\b',a):
@@ -38,7 +39,7 @@ def budget_range(amounts,code=''):
     for a in amounts:
         if re.search(r'/|\bper\b',a,re.I):
             continue
-        cur=re.search(r'us\$|[$£€₹]|\b(?:usd|gbp|eur|inr|cad|aud|nzd)\b',a,re.I)
+        cur=re.search(CURRENCY,a,re.I)
         if not cur:
             continue
         rate=TO_USD.get((code or '').lower(),TO_USD.get(cur.group().lower(),1))

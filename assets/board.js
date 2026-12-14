@@ -379,14 +379,13 @@ $('#filters').onclick=()=>{
   for(const name of [...new Set(data.items.map(p=>p.source))].sort())f.elements.source.add(new Option(name,name));
   for(const c of catList())f.elements.cat.add(new Option(c,c));
   for(const k of ['source','type','h','cat'])f.elements[k].value=state[k];
-  f.elements.serious.checked=!state.all;
   for(const k of ['budget','local','hidden'])f.elements[k].checked=!!state[k];
   f.querySelector('.reset').onclick=()=>{panel.close();reset()};
   f.onsubmit=e=>{
     e.preventDefault();
     for(const k of ['source','type','h','cat'])state[k]=f.elements[k].value||defaults[k];
     for(const k of ['budget','local','hidden'])state[k]=f.elements[k].checked?'1':'';
-    state.all=f.elements.serious.checked?'':'1';state.view='';panel.close();change();
+    state.view='';panel.close();change();
   };
   show('Filters',f);
 };
@@ -399,13 +398,15 @@ function base(p,ignore=''){
   if(ignore!=='cat'&&state.cat&&(state.cat===HT?!p.high_ticket:section(p)!==state.cat))return false;
   if(ignore!=='region'&&state.region&&!(state.region==='unknown'?!p.countries.length:p.countries.includes(state.region)))return false;
   if(state.type&&type(p)!==state.type||state.budget&&!p.amounts.length||state.local&&!p.badges.includes('Small business'))return false;
-  if(!state.all&&type(p)==='fixed'&&p.budget_usd!=null&&p.budget_usd<data.meta.min_budget)return false;
+  if(ignore!=='small'&&!state.all&&small(p))return false;
   if(ignore!=='fresh'&&state.fresh&&!isNew(p))return false;
   const words=state.q.toLowerCase().trim().split(/\s+/).filter(Boolean);
   if(!words.length)return true;
   const text=[p.title,p.excerpt,p.source,...p.tools,...p.categories,...p.countries,...p.badges,p.posted?.ref||''].join(' ').toLowerCase();
   return words.every(w=>text.includes(w));
 }
+// A fixed budget whose top figure is under the threshold. Hourly rates and unknown budgets are never small.
+const small=p=>type(p)==='fixed'&&p.budget_usd!=null&&p.budget_usd<data.meta.min_budget;
 const filtered=(ignore)=>data.items.filter(p=>base(p,ignore));
 function sorted(items){
   const latest=(a,b)=>Date.parse(b.published)-Date.parse(a.published);
@@ -471,12 +472,16 @@ function render(){
     if((k==='tender'&&!data.items.some(p=>p.deadline)||k==='switchyard'&&!data.items.some(p=>p.posted))&&state.lane!==k)continue;
     const b=button(v,()=>{state.lane=k;change()});b.append(el('span','',count));b.setAttribute('aria-pressed',state.lane===k);nav.append(b);
   }
+  const box=$('#hideSmall'),min=data.meta.min_budget;
+  const hiddenSmall=state.all?0:filtered('small').filter(p=>small(p)&&(state.lane==='all'||lane(p)===state.lane)).length;
+  box.hidden=!min;box.querySelector('input').checked=!state.all;
+  box.querySelector('span').textContent='Hide jobs under $'+min.toLocaleString('en-US')+' ('+hiddenSmall+' hidden)';
   const fresh=filtered('fresh').filter(isNew).length;
   $('#newOnly').hidden=!fresh&&!state.fresh;$('#newN').textContent=fresh;$('#newOnly').setAttribute('aria-pressed',!!state.fresh);
   const active=$('#active');active.replaceChildren();
   function chip(label,fn){const b=button(label,()=>{fn();change()});b.append(icon('x'));active.append(b)}
   let num=0;
-  const labels={source:state.source,type:({fixed:'Fixed budget',hourly:'Hourly',unknown:'No price'})[state.type],h:'Last '+state.h+' hours',budget:'Price stated',local:'Small business',all:'Including smaller projects',hidden:'Showing hidden'};
+  const labels={source:state.source,type:({fixed:'Fixed budget',hourly:'Hourly',unknown:'No price'})[state.type],h:'Last '+state.h+' hours',budget:'Price stated',local:'Small business',hidden:'Showing hidden'};
   for(const [k,v] of Object.entries(labels))if(state[k]!==defaults[k]){num++;chip(v,()=>state[k]=defaults[k])}
   if(state.q)chip('“'+state.q+'”',()=>state.q='');
   if(state.region)chip(state.region==='unknown'?'Location not stated':state.region,()=>state.region='');
@@ -488,7 +493,7 @@ function render(){
   $('#more').textContent='Show more leads ('+(results.length-Math.min(size,results.length))+' left)';
   if(!results.length){
     const empty=el('div','empty');
-    empty.append(el('h2','','No matching leads'),el('p','',state.fresh?'Nothing new since your last visit matches these filters yet.':'Try another category or widen your filters.'),button('Browse all leads',reset,'primary'));list.append(empty);
+    empty.append(el('h2','','No matching leads'),el('p','',state.fresh?'Nothing new since your last visit matches these filters yet.':hiddenSmall?hiddenSmall+(hiddenSmall===1?' job under $':' jobs under $')+min.toLocaleString('en-US')+' '+(hiddenSmall===1?'is':'are')+' hidden. Untick the box above to show '+(hiddenSmall===1?'it':'them')+'.':'Try another category or widen your filters.'),button('Browse all leads',reset,'primary'));list.append(empty);
   }
   renderRail();
 }
@@ -496,7 +501,7 @@ function pipeEntries(){
   return Object.entries(pipe).map(([id,e])=>({id,...e,p:byId.get(id),s:byId.get(id)?snap(byId.get(id)):e.snap})).filter(e=>e.s&&e.stage);
 }
 function renderPipeline(){
-  $('#cats').replaceChildren();$('#active').replaceChildren();$('#more').hidden=true;$('#newOnly').hidden=true;
+  $('#cats').replaceChildren();$('#active').replaceChildren();$('#hideSmall').hidden=true;$('#more').hidden=true;$('#newOnly').hidden=true;
   const entries=pipeEntries(),nav=$('#lanes');nav.replaceChildren();
   for(const [k,[label]] of Object.entries(STAGES)){
     const b=button(label,()=>{state.st=k;change()});b.append(el('span','',entries.filter(e=>e.stage===k).length));b.setAttribute('aria-pressed',state.st===k);nav.append(b);
@@ -659,6 +664,7 @@ function init(){
   }
 }
 let typing;
+$('#hideSmall input').onchange=e=>{state.all=e.target.checked?'':'1';state.view='';change()};
 $('#q').oninput=e=>{clearTimeout(typing);typing=setTimeout(()=>{state.q=e.target.value;state.view='';change()},120)};
 $('#region').onchange=e=>{state.region=e.target.value;state.view='';change()};
 $('#sort').onchange=e=>{state.sort=e.target.value;change()};

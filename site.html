@@ -90,6 +90,7 @@
 <div class="toolbar"><nav id="lanes" aria-label="Lead type"></nav>
 <div class="tools"><button id="newOnly" aria-pressed="false" hidden><i></i><span id="newN">0</span> new</button>
 <label class="select order"><svg><use href="#i-sort"/></svg><span id="selectedSort">Recommended</span><svg class="chev"><use href="#i-down"/></svg><select id="sort" aria-label="Sort leads"><option value="mix">Recommended</option><option value="new">Newest first</option><option value="score">Best match</option><option value="budget">Highest budget</option><option value="few">Fewest bids</option></select></label></div></div>
+<label id="hideSmall" class="hideSmall" hidden><input type="checkbox"><span></span></label>
 <div id="active"></div>
 <div id="count" class="count" aria-live="polite"></div>
 <section id="list" aria-label="Project requests"></section>
@@ -113,8 +114,6 @@
 <label>Source<select name="source"><option value="">All sources</option></select></label>
 <label>Pricing<select name="type"><option value="">Any pricing</option><option value="fixed">Project budget</option><option value="hourly">Hourly rate</option><option value="unknown">No figure given</option></select></label>
 <label>Category<select name="cat"><option value="">All categories</option></select></label>
-<label class="tick"><input name="serious" type="checkbox">Hide projects below US$250</label>
-<p class="hint">Uses the upper end of a budget range. Hourly rates and unknown budgets stay visible.</p>
 <label class="tick"><input name="budget" type="checkbox">Only leads with a price</label>
 <label class="tick"><input name="local" type="checkbox">Small businesses only</label>
 <label class="tick"><input name="hidden" type="checkbox">Show leads I marked “Not for me”</label>
