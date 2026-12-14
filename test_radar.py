@@ -168,6 +168,7 @@ class Readers(unittest.TestCase):
         self.assertTrue(queries)
         self.assertTrue(all(re.fullmatch(r'(?:all )?page [0-9]+',q) for q in queries),queries)
         self.assertEqual(sum(q.startswith('all page') for q in queries),13)
+        self.assertTrue(all(s['minutes']<=15 for s in fl))  # a new Freelancer project shows within about 15 minutes
         jobs=[u for _,s,u in sources.jobs(CFG,NOW) if s['kind']=='freelancer']
         self.assertEqual(len(jobs),len(queries))
         self.assertTrue(all('query=&' in u or u.endswith('query=') for u in jobs))
