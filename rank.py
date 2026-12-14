@@ -99,6 +99,10 @@ def relevant(head,words,kind):
         return False
     # A website can be the advertising destination, not the requested work.
     if kind=='freelancer':
+        if not TECH_TASK.search(head) and re.search(r'\b(?:inside sales|sales ?person|sales closer|sales team|follow.up calls|outbound (?:business )?calls|consulting packages|photo resiz\w*|image resiz\w*)\b',head):
+            return False
+        if not BUILD_SCOPE.search(head) and re.search(r'\b(?:making|make|place|placing) outbound (?:business )?calls\b',words[:300]):
+            return False
         if MEDIA_TASK.search(head) and not BUILD_SCOPE.search(head):
             return False
         if re.search(r'\b(?:live coaching|website artwork|sales boost|radio (?:ad|spot|commercial)|psa radio|tax expenses|teach me|trading (?:bot|strategy)|ninjatrader|training traffic|social media management|influencer campaign)\b',head):
