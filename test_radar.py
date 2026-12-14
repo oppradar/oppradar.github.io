@@ -1,3 +1,4 @@
+import re
 import contextlib
 import io
 import json
@@ -147,6 +148,14 @@ class Readers(unittest.TestCase):
         for text in ('Launch Houston Flat Tire Ads for my website, $250','SEO Blog Content for New Customers, website, $750'):
             self.assertIsNone(score(text),text)
         self.assertIsNotNone(score('Need someone to build a website and set up SEO for my roofing business, $900'))
+    def test_paid_build_requests_only(self):
+        cfg=json.loads((radar.ROOT/'settings.json').read_text())
+        src=next(x for x in cfg['sources'] if x['name']=='n8n build requests')
+        need=re.compile(src['require'],re.I)
+        self.assertIsNone(need.search('Template rejected twice as too basic: invoice checker with code-based checks'))
+        self.assertIsNone(need.search('Automating SERP keyword clustering in n8n: caching top-10 URLs'))
+        self.assertTrue(need.search('Happy to pay for someone to build this n8n workflow'))
+        self.assertTrue(need.search('Budget is $300 for a lead routing flow'))
     def test_github_token_only_to_github(self):
         seen=[]
         class Fake:
@@ -311,11 +320,24 @@ class Workflow(unittest.TestCase):
         site=self.root/'site'
         radar.report(self.db,self.root,CFG,NOW,site=site)
         html=(site/'index.html').read_text()
-        self.assertEqual(html.count('</script>'),1)
+        # Listing text must never close a script element: only the template's own tags remain.
+        self.assertEqual(html.count('</script>'),(radar.ROOT/'site.html').read_text().count('</script>'))
+        self.assertIn('Radar by Switchyard',html)
         self.assertNotIn('/*APPLICATION*/',html)
         self.assertNotIn('/*PAYLOAD*/',html)
-        for name in ('board.css','horizon.jpg','dm.woff2','italic.woff2','radar.svg'):
-            self.assertTrue((site/'assets'/name).is_file())
+        for name in ('board.css','horizon.jpg','dm.woff2','italic.woff2','radar.svg','switchyard.png','switchyard-light.png','icon-64.png','icon-180.png','scene.js','three-LICENSE.txt'):
+            self.assertTrue((site/'assets'/name).is_file(),name)
+        self.assertEqual((site/'assets'/'switchyard.png').read_bytes()[:8],b'\x89PNG\r\n\x1a\n')
+        self.assertFalse((site/'assets'/'board.js').exists())  # inlined into the page
+        meta=json.loads((site/'feed.json').read_text())['meta']
+        feeds={f['name']:f for f in meta['feeds']}
+        self.assertEqual(feeds['All leads']['href'],'feed.xml')
+        self.assertTrue((site/feeds['UK']['href']).is_file())
+        cat=next(f for f in meta['feeds'] if f['kind']=='category')
+        import xml.etree.ElementTree as ET
+        root=ET.parse(site/cat['href']).getroot()
+        self.assertEqual(len(root.findall('{http://www.w3.org/2005/Atom}entry')),cat['count'])
+        self.assertIn('Radar by Switchyard: ',root.find('{http://www.w3.org/2005/Atom}title').text)
         items=json.loads((site/'feed.json').read_text())['items']
         self.assertEqual(sum('github.com' in p['url'] for p in items),CFG['site']['per_repo'])
         self.assertNotIn('stage',items[0])

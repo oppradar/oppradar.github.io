@@ -1,12 +1,18 @@
-# Opportunity Radar
+# Radar by Switchyard
 
-[Opportunity Radar](https://oppradar.github.io/) is a free, searchable feed of client requests for AI, automation and web agencies. It targets the UK, US, Canada, Australia, New Zealand and Ireland. The collector uses the Python standard library. No model calls, AI credits, sign-in, tracking scripts or client submissions.
+[Radar](https://oppradar.github.io/) is Switchyard's free, live feed of client requests for AI, automation and web agencies. It targets the UK, US, Canada, Australia, New Zealand and Ireland. The collector uses the Python standard library. No model calls, AI credits, sign-in, tracking scripts or client submissions.
 
 ## Public site
 
-- The HTML embeds the latest feed and uses local artwork, fonts and icons from assets/. Keep this directory alongside index.html. The DM Sans and Newsreader licences are included.
-- Recommended mixes sources and service types. Newest first is chronological. Direct, Marketplaces and Tenders have separate views. Search and filters are shareable in the URL. Saved IDs and theme preferences stay in local storage.
-- feed.json includes all accepted rows before the optional budget filter. feed.xml is an Atom feed of the latest 60. Only excerpts are published. Follow the original link to confirm availability and terms.
+- The HTML embeds the latest feed and uses local artwork, fonts and icons from assets/. Keep this directory alongside index.html. The DM Sans, Newsreader and three.js licences are included.
+- Branding: `assets/switchyard.png` (wordmark), `switchyard-light.png` (for dark surfaces), and `icon-64.png` / `icon-180.png` (the S mark for tabs and home screens) are derived from the original Switchyard artwork. The original files are kept outside the repository.
+- Recommended mixes sources and service types. Newest first is chronological. Direct, Marketplaces and Tenders have separate views. Category chips, market, search and filters are shareable in the URL.
+- **Pipeline:** visitors can save leads and move them through Saved, Contacted, Won or "Not for me", add private notes and export a CSV. Everything stays in the browser's local storage (`radar.pipeline`, with `radar.saved` kept for older pages). Saved leads keep a short snapshot, so they stay in the pipeline after they leave the feed.
+- **Lead panel:** each lead opens in a side panel with the brief, cautions, a template opener built from the lead's category and tools (plain text, no AI) and the visitor's optional agency details (`radar.agency`). J and K step through leads.
+- **New since your last visit:** leads published after the previous visit get a "New" label and a filter. Reloads within 30 minutes keep the same baseline.
+- **Keyboard:** `/` search, `J`/`K` next and previous, `Enter` open, `S` save, `X` not for me, `V` view original, `P` pipeline, `?` shortcuts.
+- **Feeds:** feed.json includes all accepted rows before the optional budget filter. feed.xml is an Atom feed of the latest 60. `feeds/<category>.xml` and `feeds/<market>.xml` hold the same for one category or market, listed in `meta.feeds`. Only excerpts are published. Follow the original link to confirm availability and terms.
+- **Hero scene:** `assets/scene.js` is a built bundle of `scene/scene.js` with three.js r187. It draws signal rings from the telescope dish and one light per lead from the last 72 hours, and "picks up" leads in turn. It loads after the page, pauses when off screen, and is skipped for visitors who prefer reduced motion or save data. Rebuild it with `sh scene/build.sh` (needs Node; the collector does not).
 - Listings expire after 14 days. Tenders also expire at their closing date. Some sources do not report when a project fills. The source status panel reports the last check of each group and the number of listings contributed.
 
 ### Deployment and timing
@@ -37,9 +43,10 @@ Markets: posts must be in English. Freelancer.com projects are kept only when th
 
 Sources:
 
-* Freelancer.com's official public API, searched for websites, WordPress, Shopify, landing pages, chatbots, AI receptionists, voice and AI agents, automation, n8n, Zapier, Make, GoHighLevel, CRM, HubSpot, API integration, scraping, OpenAI, Google Sheets automation and booking systems.
-* Bluesky search for buyer phrases such as "need a new website" and "looking for a web designer". No login needed.
+* Freelancer.com's official public API: 22 core searches every 15 minutes (websites, WordPress, Shopify, landing pages, chatbots, AI receptionists, voice and AI agents, automation, n8n, Zapier, Make, GoHighLevel, CRM, HubSpot, API integration, scraping, OpenAI, Google Sheets automation, booking systems) and 20 more every 45 minutes (answering services, virtual receptionists, appointment booking, WhatsApp bots, Twilio, Vapi, Voiceflow, Airtable, Bubble, Webflow, Wix, Squarespace, Calendly, lead follow-up, email automation, Pipedrive, Salesforce, Power Automate, ChatGPT integration, AI voice).
+* Bluesky search for 28 buyer phrases such as "need a new website", "looking for a web designer" and "who built your website". No login needed.
 * Community boards and feeds including n8n, Make, Bubble, UiPath, Airtable, Zapier, WeWeb, Ghost, Shopify, Webflow, WordPress, Hacker News and Mastodon.
+* n8n's "Help me build my workflow", Activepieces' marketplace and Latenode's partner board, kept only when a post offers payment ("happy to pay", "budget is", a price, "looking to hire").
 * UK Contracts Finder open notices marked suitable for SMEs, with matching titles and future deadlines. Applicants should verify framework restrictions. Contains public sector information licensed under the [Open Government Licence v3.0](https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/).
 * Reddit remains off pending approved access. X, LinkedIn and Facebook are outside the public feed.
 

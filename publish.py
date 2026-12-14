@@ -92,22 +92,46 @@ def public(items,cfg):
     out.sort(key=lambda a:a['published'],reverse=True)
     return out[:site.get('max_items',500)]
 
-def atom(items,status,base,title):
+def atom(items,status,base,title,self_href='feed.xml'):
     entries=[]
     for p in items[:60]:
         summary=' · '.join(filter(None,[', '.join(p['amounts']),', '.join(p['categories']),p['excerpt']]))
         entries.append(f"""<entry><id>urn:radar:{p['id']}</id><title>{escape(p['title'])}</title>
 <link href="{escape(p['url'],{'"':'&quot;'})}"/><updated>{p['published']}</updated><published>{p['published']}</published>
 <author><name>{escape(p['source'])}</name></author><summary>{escape(summary)}</summary></entry>""")
-    self_link=f'<link rel="self" href="{escape(base)}feed.xml"/><link href="{escape(base)}"/>' if base else ''
+    self_link=f'<link rel="self" href="{escape(base)}{escape(self_href)}"/><link href="{escape(base)}"/>' if base else ''
     return (f'<?xml version="1.0" encoding="utf-8"?>\n<feed xmlns="http://www.w3.org/2005/Atom">'
-            f'<id>{escape(base or "urn:radar:feed")}</id><title>{escape(title)}</title>{self_link}'
+            f'<id>{escape(base or "urn:radar:feed") if self_href=="feed.xml" else escape((base or "urn:radar:")+self_href)}</id><title>{escape(title)}</title>{self_link}'
             f'<updated>{status["generated"]}</updated>\n'+'\n'.join(entries)+'\n</feed>\n')
+
+MARKET_SLUGS={'UK':'uk','US':'us','Canada':'canada','Australia':'australia','New Zealand':'new-zealand','Ireland':'ireland'}
+ASSET_TYPES=('.txt','.woff2','.jpg','.png','.svg','.css','.js')
+
+def slug(text):
+    return re.sub(r'[^a-z0-9]+','-',text.lower()).strip('-')
+
+def topic_feeds(rows,status,base,title,out):
+    '''One Atom feed per category and per market, so agencies can follow just their niche.'''
+    (out/'feeds').mkdir(exist_ok=True)
+    listed=[dict(kind='all',name='All leads',href='feed.xml',count=len(rows))]
+    groups=[('category',c,[p for p in rows if c in p['categories']]) for c in sorted({c for p in rows for c in p['categories']})]
+    groups+=[('market',m,[p for p in rows if m in p['countries']]) for m in MARKET_SLUGS]
+    keep=set()
+    for kind,name,picked in groups:
+        name_slug=MARKET_SLUGS.get(name) if kind=='market' else slug(name)
+        href=f'feeds/{name_slug}.xml'
+        keep.add(name_slug+'.xml')
+        save(out/href,atom(picked,status,base,f'{title}: {name}',self_href=href))
+        listed.append(dict(kind=kind,name=name,href=href,count=len(picked)))
+    for old in (out/'feeds').glob('*.xml'):
+        if old.name not in keep:
+            old.unlink()
+    return listed
 
 def publish(items,status,cfg,out):
     out.mkdir(parents=True,exist_ok=True)
     site=cfg.get('site',{})
-    title=site.get('title','Opportunity Radar')
+    title=site.get('title','Radar by Switchyard')
     rows=public(items,cfg)
     feeds=status['feeds']
     families={}
@@ -124,13 +148,14 @@ def publish(items,status,cfg,out):
               window_days=round(cfg['watch_hours']/24),count=len(rows),min_budget=site.get('min_budget_usd',0),
               healthy=status['healthy'],configured=status['configured'],sources=list(families.values()),
               last_success=max((f['success'] or 0 for f in feeds),default=0))
+    meta['feeds']=topic_feeds(rows,status,site_url(),title,out)
     payload=dump(dict(meta=meta,items=rows))
     for ch in '<>&':  # keep listing text from closing the script element
         payload=payload.replace(ch,'\\u%04x'%ord(ch))
     page=(ROOT/'site.html').read_text(encoding='utf8')
     for asset in (ROOT/'assets').glob('*'):
         (out/'assets').mkdir(exist_ok=True)
-        if asset.suffix in ('.txt','.woff2','.jpg','.svg','.css'):
+        if asset.suffix in ASSET_TYPES and asset.name!='board.js':  # board.js is inlined below
             shutil.copyfile(asset,out/'assets'/asset.name)
     save(out/'index.html',page.replace('{{TITLE}}',escape(title)).replace('/*APPLICATION*/',(ROOT/'assets'/'board.js').read_text(encoding='utf8')).replace('/*PAYLOAD*/',payload))
     save(out/'feed.json',json.dumps(dict(meta=meta,items=rows),ensure_ascii=False,indent=1))

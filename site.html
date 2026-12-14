@@ -2,16 +2,22 @@
 <html lang="en-GB">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; font-src 'self'; script-src 'unsafe-inline'; connect-src 'self'; base-uri 'none'; form-action 'none'">
-<title>{{TITLE}} | Client leads for agencies</title>
-<meta name="description" content="Find clients looking for AI agents, websites, CRM integrations and automation. Free, searchable project briefs from communities and marketplaces.">
-<link rel="icon" href="assets/radar.svg" type="image/svg+xml">
-<link rel="alternate" type="application/atom+xml" href="feed.xml" title="Opportunity Radar">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; font-src 'self'; script-src 'self' 'unsafe-inline'; connect-src 'self'; base-uri 'none'; form-action 'none'">
+<title>{{TITLE}} | Find your next client</title>
+<meta name="description" content="Radar by Switchyard: free, live client leads for AI, automation and web agencies. Businesses in the UK, US, Canada, Australia, New Zealand and Ireland asking for websites, AI receptionists, CRM work and automation.">
+<meta name="theme-color" content="#102B41">
+<meta property="og:title" content="Radar by Switchyard">
+<meta property="og:description" content="Find your next client. Live requests for websites, AI agents and automation, updated every 15 minutes.">
+<meta property="og:type" content="website">
+<link rel="icon" href="assets/icon-64.png" type="image/png">
+<link rel="apple-touch-icon" href="assets/icon-180.png">
+<link rel="alternate" type="application/atom+xml" href="feed.xml" title="{{TITLE}}">
 <link rel="preload" href="assets/dm.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="assets/horizon.jpg" as="image">
 <link rel="stylesheet" href="assets/board.css">
+<script>try{if(localStorage.getItem('radar.theme')==='dark')document.documentElement.classList.add('dark')}catch{}</script>
 </head>
 <body>
 <svg xmlns="http://www.w3.org/2000/svg" style="position:absolute;width:0;height:0" aria-hidden="true">
@@ -20,71 +26,112 @@
 <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="7.5"/><path d="M16 16l5 5"/></symbol>
 <symbol id="i-tune" viewBox="0 0 24 24"><path d="M3 7h4m5 0h9M3 17h9m5 0h4"/><circle cx="9.5" cy="7" r="2.5"/><circle cx="14.5" cy="17" r="2.5"/></symbol>
 <symbol id="i-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+<symbol id="i-left" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></symbol>
+<symbol id="i-right" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
 <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M6 18 18 6"/></symbol>
 <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20.8 14.2A9 9 0 019.8 3.3a9 9 0 1011 10.9Z"/></symbol>
 <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5M17.5 17.5 19 19M19 5l-1.5 1.5M6.5 17.5 5 19"/></symbol>
 <symbol id="i-sort" viewBox="0 0 24 24"><path d="M3 6h18M3 12h12M3 18h7"/></symbol>
-<symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 16v-5m0-3v.2"/></symbol>
 <symbol id="i-web" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><ellipse cx="12" cy="12" rx="4.4" ry="9.5"/><path d="M3 9h18M3 15h18"/></symbol>
 <symbol id="i-flow" viewBox="0 0 24 24"><rect x="2" y="9" width="6" height="6" rx="1.6"/><rect x="16" y="2" width="6" height="6" rx="1.6"/><rect x="16" y="16" width="6" height="6" rx="1.6"/><path d="M8 12h2a2 2 0 002-2V7a2 2 0 012-2h2M9 12h1a2 2 0 012 2v3a2 2 0 002 2h2"/></symbol>
 <symbol id="i-voice" viewBox="0 0 24 24"><path d="M2 10v4m4-8v12m4-15v18m4-13v8m4-11v14m4-9v4"/></symbol>
 <symbol id="i-ai" viewBox="0 0 24 24"><path d="M10 4c1.3 6.4 2 7.1 8 8.7-6 1.3-6.7 2-8 8.3-1.4-6.3-2-7-8-8.3C8 11.1 8.6 10.4 10 4ZM19 2v6m-3-3h6"/></symbol>
 <symbol id="i-crm" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2 20v-1a5 5 0 015-5h4a5 5 0 015 5v1M16 5a3.5 3.5 0 010 6.5m2 3a5 5 0 014 5.5"/></symbol>
 <symbol id="i-data" viewBox="0 0 24 24"><ellipse cx="12" cy="5.5" rx="8" ry="3.5"/><path d="M4 5.5v13c0 4.6 16 4.6 16 0v-13M4 12c0 4.5 16 4.5 16 0"/></symbol>
-<symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/></symbol>
-<symbol id="i-reload" viewBox="0 0 24 24"><path d="M20 4v6h-6M4 20v-6h6M20 10a8.3 8.3 0 00-15-3m-1 7a8.3 8.3 0 0015 3"/></symbol>
+<symbol id="i-scrape" viewBox="0 0 24 24"><path d="M4 4h16v6H4zM4 14h7v6H4zM15 14l5 3-5 3z"/></symbol>
 <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.6"/><rect x="14" y="3" width="7" height="7" rx="1.6"/><rect x="3" y="14" width="7" height="7" rx="1.6"/><rect x="14" y="14" width="7" height="7" rx="1.6"/></symbol>
+<symbol id="i-hide" viewBox="0 0 24 24"><path d="M3 3l18 18M10.6 5.1A10 10 0 0112 5c5 0 9 4.5 10 7-.4 1-1.3 2.4-2.6 3.7M6.3 6.4C4.3 7.8 2.8 9.8 2 12c1 2.5 5 7 10 7 1.7 0 3.3-.5 4.6-1.3M9.9 9.9a3 3 0 004.2 4.2"/></symbol>
+<symbol id="i-ext" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 01-1 1H5a1 1 0 01-1-1V7a1 1 0 011-1h5"/></symbol>
+<symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M16 8V5a2 2 0 00-2-2H5a2 2 0 00-2 2v9a2 2 0 002 2h3"/></symbol>
+<symbol id="i-pipe" viewBox="0 0 24 24"><rect x="3" y="4" width="5" height="16" rx="1.4"/><rect x="10" y="4" width="5" height="10" rx="1.4"/><rect x="17" y="4" width="4" height="6" rx="1.4"/></symbol>
+<symbol id="i-rss" viewBox="0 0 24 24"><path d="M5 4a15 15 0 0115 15M5 10a9 9 0 019 9"/><circle cx="6" cy="18" r="1.6"/></symbol>
+<symbol id="i-key" viewBox="0 0 24 24"><rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/></symbol>
+<symbol id="i-send" viewBox="0 0 24 24"><path d="M21 3 10 14M21 3l-7 18-4-7-7-4Z"/></symbol>
+<symbol id="i-star" viewBox="0 0 24 24"><path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9Z"/></symbol>
+<symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 21s7-6.1 7-11.5A7 7 0 005 9.5C5 14.9 12 21 12 21Z"/><circle cx="12" cy="9.5" r="2.5"/></symbol>
+<symbol id="i-share" viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 10.5 6.8-4M8.6 13.5l6.8 4"/></symbol>
+<symbol id="i-pen" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16v4ZM14 6l4 4"/></symbol>
+<symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13 2 4 14h7l-1 8 9-12h-7Z"/></symbol>
+<symbol id="i-down2" viewBox="0 0 24 24"><path d="M12 4v12m-5-5 5 5 5-5M5 20h14"/></symbol>
 </defs></svg>
+<a class="skip" href="#list">Skip to leads</a>
 <header><div class="wrap bar">
-<a class="brand" href="./"><img src="assets/radar.svg" alt="" width="36" height="36">Opportunity Radar</a>
-<nav><button id="about" class="plain">How it works</button><button id="saved" aria-pressed="false"><svg><use href="#i-save"/></svg>Saved <span id="savedN">0</span></button><button id="theme" aria-label="Switch colour theme"><svg><use href="#i-moon"/></svg></button></nav>
+<a class="brand" href="./" aria-label="Switchyard Radar, home"><img class="logo light" src="assets/switchyard.png" alt="Switchyard" width="168" height="32"><img class="logo dark" src="assets/switchyard-light.png" alt="" width="168" height="32"><span class="product">Radar</span></a>
+<nav><button id="about" class="plain">How it works</button><button id="pipeBtn" aria-pressed="false"><svg><use href="#i-pipe"/></svg><span class="lbl">Pipeline</span> <span id="pipeN">0</span></button><button id="theme" aria-label="Switch colour theme"><svg><use href="#i-moon"/></svg></button></nav>
 </div></header>
 <div class="hero"><div class="wrap">
-<div class="intro"><button class="pulse plain" id="health"><i></i><span id="fresh">Checking feed</span></button>
+<div class="intro">
+<button class="pulse plain" id="health"><i></i><span id="fresh">Checking feed</span></button>
 <h1>Find your next <em>client.</em></h1>
-<p>Free project leads for AI, automation and web agencies.</p></div>
+<p>Live requests from businesses that want websites, AI receptionists and automation. Free for every agency.</p>
+<div class="ticker" id="ticker" aria-live="off"></div>
+</div>
 </div></div>
 <main class="wrap">
 <div class="search" role="search">
-<label class="query"><svg><use href="#i-search"/></svg><input id="q" type="search" aria-label="Search leads" placeholder="Search leads, skills or tools…" autocomplete="off"><kbd>/</kbd></label>
-<label class="select category"><svg><use href="#i-grid"/></svg><span id="selectedCat">All categories</span><svg class="chev"><use href="#i-down"/></svg><select aria-label="Category" id="category"><option value="">All categories</option></select></label>
-<button id="filters"><svg><use href="#i-tune"/></svg>Filters<span id="fnum" hidden></span></button></div>
+<label class="query"><svg><use href="#i-search"/></svg><input id="q" type="search" aria-label="Search leads" placeholder="Search leads, tools or trades…" autocomplete="off" enterkeyhint="search"><kbd>/</kbd></label>
+<label class="select market"><svg><use href="#i-pin"/></svg><span id="selectedRegion">All markets</span><svg class="chev"><use href="#i-down"/></svg><select aria-label="Client location" id="region"><option value="">All markets</option><option>UK</option><option>US</option><option>Canada</option><option>Australia</option><option>Ireland</option><option>New Zealand</option><option value="unknown">Not stated</option></select></label>
+<button id="filters"><svg><use href="#i-tune"/></svg><span>Filters</span><span id="fnum" hidden></span></button></div>
 <div id="notice" hidden></div>
+<nav id="cats" aria-label="Categories"></nav>
+<div class="layout">
+<div class="feed">
 <div class="toolbar"><nav id="lanes" aria-label="Lead type"></nav>
-<label class="select order"><svg><use href="#i-sort"/></svg><span id="selectedSort">Recommended</span><svg class="chev"><use href="#i-down"/></svg><select id="sort" aria-label="Sort leads"><option value="mix">Recommended</option><option value="new">Newest first</option><option value="score">Best match</option><option value="budget">Highest budget</option><option value="few">Fewest bids</option></select></label></div>
+<div class="tools"><button id="newOnly" aria-pressed="false" hidden><i></i><span id="newN">0</span> new</button>
+<label class="select order"><svg><use href="#i-sort"/></svg><span id="selectedSort">Recommended</span><svg class="chev"><use href="#i-down"/></svg><select id="sort" aria-label="Sort leads"><option value="mix">Recommended</option><option value="new">Newest first</option><option value="score">Best match</option><option value="budget">Highest budget</option><option value="few">Fewest bids</option></select></label></div></div>
 <div id="active"></div>
 <div id="count" class="sr" aria-live="polite"></div>
 <section id="list" aria-label="Project requests"></section>
 <button id="more" hidden>Show more leads</button>
-<footer><span>Opportunity Radar &nbsp;·&nbsp; Free for everyone</span><div><button id="aboutFooter">How it works</button><button id="sources">Sources</button><a href="feed.xml">RSS</a><a href="feed.json">JSON</a></div></footer>
+</div>
+<aside class="rail" aria-label="Radar overview">
+<section class="card stats"><h2>Today on Radar</h2><div class="nums" id="nums"></div><div id="bars"></div></section>
+<section class="card"><h2>Markets</h2><div id="markets" class="marketList"></div></section>
+<section class="card"><h2>Tools in demand</h2><div id="toolsUsed" class="toolCloud"></div></section>
+<section class="card follow"><h2><svg><use href="#i-rss"/></svg>Get new leads first</h2><p>Every view has a feed. Add it to Slack, Feedly, Outlook or Zapier to get new leads as they land.</p><div id="feedLinks"></div></section>
+<section class="card keys"><h2><svg><use href="#i-key"/></svg>Shortcuts</h2><dl><dt><kbd>/</kbd></dt><dd>Search</dd><dt><kbd>J</kbd> <kbd>K</kbd></dt><dd>Next and previous lead</dd><dt><kbd>Enter</kbd></dt><dd>Open the brief</dd><dt><kbd>S</kbd></dt><dd>Save to pipeline</dd><dt><kbd>X</kbd></dt><dd>Not for me</dd><dt><kbd>V</kbd></dt><dd>View original</dd><dt><kbd>P</kbd></dt><dd>Pipeline</dd></dl></section>
+</aside>
+</div>
+<footer><div class="fbrand"><img class="logo light" src="assets/switchyard.png" alt="Switchyard" width="126" height="24"><img class="logo dark" src="assets/switchyard-light.png" alt="" width="126" height="24"><span>Radar is free for everyone. No account, ads or tracking.</span></div><div class="flinks"><button id="aboutFooter">How it works</button><button id="sources">Sources</button><button id="agencyBtn">Your agency</button><a href="feed.xml">RSS</a><a href="feed.json">JSON</a></div></footer>
 </main>
 <dialog id="panel" aria-labelledby="panelTitle"><div class="dhead"><h2 id="panelTitle">Filters</h2><button aria-label="Close" class="close"><svg><use href="#i-x"/></svg></button></div><div id="contents"></div></dialog>
+<dialog id="drawer" aria-labelledby="leadTitle"><div class="dhead"><div class="nav"><button class="close" id="prevLead" aria-label="Previous lead"><svg><use href="#i-left"/></svg></button><button class="close" id="nextLead" aria-label="Next lead"><svg><use href="#i-right"/></svg></button><span id="leadPos"></span></div><button aria-label="Close" class="close" id="closeLead"><svg><use href="#i-x"/></svg></button></div><div id="lead"></div></dialog>
 <template id="filterForm"><form>
 <label>Posted within<select name="h"><option value="336">Last 14 days</option><option value="168">Last 7 days</option><option value="72">Last 3 days</option><option value="24">Last 24 hours</option><option value="6">Last 6 hours</option></select></label>
-<label>Client location<select name="region"><option value="">All locations</option><option>UK</option><option>US</option><option>Australia</option><option>Canada</option><option>Ireland</option><option>New Zealand</option><option value="unknown">Not stated</option></select></label>
 <label>Source<select name="source"><option value="">All sources</option></select></label>
 <label>Pricing<select name="type"><option value="">Any pricing</option><option value="fixed">Project budget</option><option value="hourly">Hourly rate</option><option value="unknown">No figure given</option></select></label>
+<label>Category<select name="cat"><option value="">All categories</option></select></label>
 <label class="tick"><input name="serious" type="checkbox">Hide projects below US$250</label>
 <p class="hint">Uses the upper end of a budget range. Hourly rates and unknown budgets stay visible.</p>
 <label class="tick"><input name="budget" type="checkbox">Only leads with a price</label>
-<label class="tick"><input name="local" type="checkbox">Small business mentions</label>
+<label class="tick"><input name="local" type="checkbox">Small businesses only</label>
+<label class="tick"><input name="hidden" type="checkbox">Show leads I marked “Not for me”</label>
 <div class="actions"><button type="button" class="plain reset">Reset filters</button><button type="submit" class="primary">Show results</button></div>
 </form></template>
+<template id="agencyForm"><form class="agency">
+<p class="lede">Add your details once to personalise the opener on every lead. They stay in this browser and are never sent anywhere.</p>
+<label>Agency name<input name="name" maxlength="60" autocomplete="organization" placeholder="Northline Digital"></label>
+<label>Your name<input name="sign" maxlength="60" autocomplete="name" placeholder="Sam"></label>
+<label class="wide">What you do, in one line<input name="pitch" maxlength="160" placeholder="We build websites and AI receptionists for trades and clinics."></label>
+<label class="wide">Portfolio or case study link<input name="link" maxlength="200" type="url" inputmode="url" placeholder="https://"></label>
+<div class="actions"><button type="button" class="plain clear">Clear details</button><button type="submit" class="primary">Save details</button></div>
+</form></template>
 <template id="explain">
-<p>Find businesses asking for websites, AI agents, CRM help and workflow automation. Browse for free, then contact the client through the original listing.</p>
+<p class="lede">Radar is Switchyard’s free lead feed. It finds businesses asking for websites, AI agents, CRM help and workflow automation, so you can contact them through the original listing.</p>
 <h3>Where the work comes from</h3>
 <p>Direct requests come from community posts and project boards. Marketplaces involve bidding and may charge fees. Public tenders have their own eligibility rules.</p>
-<h3>How we choose leads</h3>
-<p>Python rules check the brief, buyer language and project type. Recommended mixes recent requests from different sources. Newest first shows the timeline. The $250 filter uses approximate US dollars.</p>
-<p>We target six English-speaking markets. Community locations may be missing or inferred. Confirm location, budget and availability before applying. Never pay a client for access to work.</p>
-<h3>No account needed</h3>
-<p>Saved leads and theme preferences stay in this browser. No AI credits, ads or tracking. Listings leave the feed after 14 days.</p>
-<button class="primary viewSources">Check sources</button>
+<h3>How leads are chosen</h3>
+<p>Python rules check every brief for buyer language, project type, budget and location. No AI credits are used. Recommended mixes recent requests from different sources. The $250 filter uses approximate US dollars.</p>
+<p>Radar covers six English-speaking markets. Community locations may be missing or inferred. Confirm location, budget and availability before you pitch. Never pay a client for access to work.</p>
+<h3>Your pipeline stays private</h3>
+<p>Saved leads, notes, stages and agency details stay in this browser. Saved leads stay in your pipeline after they leave the feed. Listings leave the feed after 14 days.</p>
+<div class="actions"><button class="plain viewKeys">Keyboard shortcuts</button><button class="primary viewSources">Check sources</button></div>
 </template>
 <div id="toast" role="status" hidden></div>
 <script>
 const data=/*PAYLOAD*/;
 /*APPLICATION*/
 </script>
+<script type="module" src="assets/scene.js"></script>
 </body>
 </html>
