@@ -192,10 +192,9 @@ function card(p,i){
   tile.append(icon(style==='leads'?'search':style));
   const copy=el('div','copy'),title=el('h2');
   title.append(button(cleanTitle(p.title),()=>detail(p),'open'));
-  const snippet=el('p','snippet',plain(p.excerpt).slice(0,190));
-  copy.append(meta(p),title);
-  if(p.summary)copy.append(el('p','summary',p.summary));
-  copy.append(snippet,tags(p));
+  const line=data.meta.summaries!==false&&p.summary?p.summary:plain(p.excerpt).slice(0,190);
+  const snippet=el('p','snippet',line);
+  copy.append(meta(p),title,snippet,tags(p));
   const acts=el('div','acts');
   acts.append(saveButton(p),button('',e=>{e.stopPropagation();setStage(p,stageOf(p)==='passed'?'':'passed');render()},'quick','hide'));
   acts.lastChild.title=acts.lastChild.ariaLabel='Not for me · '+p.title;
@@ -299,9 +298,7 @@ function detail(p,keep=false){
     try{await navigator.clipboard.writeText(url);toast(p.posted?'Link copied':'Original link copied')}catch{window.prompt('Copy the link',url)}
   },'ghost square','share'),saveButton(p,true),view);
   actions.children[0].title=actions.children[0].ariaLabel='Share or copy link';
-  wrap.append(head,h);
-  if(p.summary)wrap.append(el('p','summary',p.summary));
-  wrap.append(cost,stages,brief,tg);
+  wrap.append(head,h,cost,stages,brief,tg);
   if(warn.childElementCount)wrap.append(warn);
   // Formal tenders have their own submission routes.
   if(!p.deadline)wrap.append(draft);
@@ -537,7 +534,7 @@ function pipeCard(e){
   info.append(el('span','','Updated '+ago(new Date(e.at).toISOString())));
   const h=el('h2');h.append(e.p?button(cleanTitle(s.title),()=>detail(e.p),'open'):link(cleanTitle(s.title),s.url,'open'));
   copy.append(info,h);
-  if(s.summary)copy.append(el('p','summary',s.summary));
+  if(data.meta.summaries!==false&&s.summary)copy.append(el('p','snippet',s.summary));
   if(e.note)copy.append(el('p','snippet note',e.note));
   const right=el('div','pipeSide'),sel=el('select');sel.ariaLabel='Stage';
   for(const [k,[label]] of Object.entries(STAGES))sel.add(new Option(label,k,false,k===e.stage));

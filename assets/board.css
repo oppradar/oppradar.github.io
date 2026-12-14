@@ -145,7 +145,6 @@ h2,h3,h4,p{margin:0}
 article h2{font-size:1.2rem;letter-spacing:-.03em;line-height:1.27;font-weight:700;overflow-wrap:anywhere}
 article h2 .open{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;text-align:left;font:inherit;letter-spacing:inherit;color:inherit}
 article.seen h2{color:var(--body);font-weight:640}
-.summary{margin-top:5px;color:var(--soft);font-size:.9rem;line-height:1.45;font-weight:480}
 .snippet{margin-top:6px;color:var(--body);font-size:.92rem;line-height:1.5;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
 .snippet.note{font-style:italic}
 .meta{font-weight:480;font-size:.85rem;color:var(--soft);gap:9px;flex-wrap:wrap;row-gap:3px;margin-bottom:7px}
@@ -398,9 +397,8 @@ article.lead:hover{transform:none}
 .copy{display:contents}
 .meta{grid-column:2;align-self:center;margin:0;gap:6px;row-gap:2px;font-size:.77rem}.meta span+span:before{margin-right:6px}
 .meta .activity{display:none}
-article h2,.tags,.snippet,.summary{grid-column:1/-1}
+article h2,.tags,.snippet{grid-column:1/-1}
 article h2{font-size:1.06rem;margin-top:1px}article h2 .open{-webkit-line-clamp:3}
-.summary{margin-top:2px;font-size:.84rem}
 .snippet{margin-top:-3px;font-size:.86rem}
 .acts{grid-column:3;grid-row:1;flex-direction:row;margin:-6px -6px 0 0}
 .acts .quick:last-child{display:none}

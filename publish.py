@@ -190,6 +190,7 @@ def publish(items,status,cfg,out):
               window_days=round(cfg['watch_hours']/24),count=len(rows),min_budget=site.get('min_budget_usd',0),
               healthy=status['healthy'],configured=status['configured'],sources=list(families.values()),
               last_success=max((f['success'] or 0 for f in feeds),default=0))
+    meta['summaries']=site.get('summaries', True) is not False
     meta['high_ticket']=sum(p['high_ticket'] for p in rows)
     meta['high_ticket_usd']=HIGH_TICKET_USD
     meta['feeds']=topic_feeds(rows,status,site_url(),title,out)
