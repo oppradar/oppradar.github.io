@@ -164,7 +164,7 @@ function price(p){
   if(!p.amounts.length)return el('div','price unknown','Budget not stated');
   const n=el('div','price',money(p.amounts[0]));
   if(p.high_ticket){n.classList.add('high');n.prepend(el('span','ticket','High ticket'))}
-  n.append(el('small','',[p.currency,p.deadline?'Contract value':type(p)==='hourly'?'Per hour':'Project budget'].filter(Boolean).join(' · ')));
+  n.append(el('small','',[p.currency,p.deadline?'Contract value':type(p)==='hourly'?'Per hour':'Project budget'].filter(Boolean).join(' ')));
   return n;
 }
 function saveButton(p,full=false){
@@ -610,7 +610,7 @@ function ticker(){
   if(!items.length){box.replaceChildren();return}
   const showItem=()=>{
     const p=items[tickIndex++%items.length],b=button('',()=>detail(p),'tick');
-    b.append(el('span','label','Just in'),el('span','t',cleanTitle(p.title)),el('span','w',(p.countries[0]||p.source)+' · '+ago(p.published)));
+    b.append(el('span','label','Just in'),el('span','t',cleanTitle(p.title)),el('span','w',(p.countries[0]||p.source)+', '+ago(p.published)));
     box.replaceChildren(b);
   };
   showItem();
@@ -727,7 +727,7 @@ function freshness(){
   const stale=Date.now()-Date.parse(last)>35*60000||!data.meta.healthy;
   $('#health').classList.toggle('off',stale);
   const n=data.items.filter(live).length;
-  $('#fresh').textContent=n+' live leads · updated '+ago(last);
+  $('#fresh').textContent=n+' live leads, updated '+ago(last);
   $('#health').title='Source status · '+dateTime(last);
   $('#notice').hidden=!stale;
   $('#notice').textContent=stale?'Updates are delayed. Showing the last available leads.':'';

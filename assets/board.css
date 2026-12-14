@@ -103,7 +103,7 @@ select option{background:var(--card);color:var(--ink)}
 .chip{flex:none;gap:8px;padding:8px 13px 8px 11px;border-radius:999px;background:var(--card);border:1px solid var(--rule);font-size:.89rem;font-weight:600;color:var(--body);transition:background .2s,color .2s,border-color .2s,transform .15s}
 .chip svg{width:17px;height:17px}
 .chip b{font-size:.76rem;font-weight:700;color:var(--soft);background:var(--chip);border-radius:6px;padding:0 6px}
-.chip:hover{border-color:#9db2c4;color:var(--ink)!important;transform:translateY(-1px)}
+.chip:hover{border-color:#9db2c4;color:var(--ink)!important}
 .chip[aria-pressed=true]{background:var(--stand);border-color:var(--stand);color:var(--on)!important}
 .chip[aria-pressed=true] b{background:#ffffff26;color:var(--on)}
 
@@ -131,13 +131,12 @@ select option{background:var(--card);color:var(--ink)}
 /* Lead cards */
 #list{display:grid;gap:12px;margin-top:18px}
 article.lead{position:relative;display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;align-items:start;gap:18px;padding:22px 20px 22px 22px;background:var(--card);border:1px solid var(--rule);border-radius:18px;box-shadow:0 1px 2px #11283d06;transition:box-shadow .25s var(--ease),border-color .2s,transform .25s var(--ease);cursor:pointer}
-article.lead:hover,article.lead:focus-within{border-color:#9fb4c6;box-shadow:var(--lift);transform:translateY(-2px)}
+article.lead:hover,article.lead:focus-within{border-color:#9fb4c6;box-shadow:var(--lift)}
 .dark article.lead:hover,.dark article.lead:focus-within{border-color:#3c5568}
 article.lead[data-stage]:before{content:'';position:absolute;left:-1px;top:16px;bottom:16px;width:4px;border-radius:0 4px 4px 0;background:var(--orange)}
 article.lead[data-stage=contacted]:before{background:#3d7fd0}article.lead[data-stage=won]:before{background:#0a8a62}article.lead[data-stage=passed]:before{background:var(--soft)}
 #list.enter article{animation:rise .55s var(--ease) both;animation-delay:calc(var(--i,0)*38ms)}
 .tile{height:48px;width:48px;border-radius:14px;display:grid;place-items:center;transition:transform .3s var(--ease)}
-article.lead:hover .tile{transform:rotate(-6deg) scale(1.06)}
 .tile svg{width:25px;height:25px;stroke-width:1.65}
 .web{background:#e6f1fd;color:#225faf}.flow{background:#eee9ff;color:#6b46bc}.ai{background:#ffeadb;color:#bb460f}.voice{background:#d9f6ed;color:#04785f}.crm{background:#fff1d6;color:#9a5b00}.data{background:#dbf2fc;color:#0b6d8a}.scrape{background:#f0f4e0;color:#5a6d10}.cart{background:#e3f6f8;color:#0d6f7d}.app{background:#eceefd;color:#3d4bb0}.leads{background:#fee8ef;color:#a72d5f}
 .stage-saved{background:var(--warm);color:var(--accent)}.stage-contacted{background:#e4eefb;color:#2c64ad}.stage-won{background:#dcf5ea;color:#087052}.stage-passed{background:var(--chip);color:var(--soft)}
@@ -149,7 +148,7 @@ article.seen h2{color:var(--body);font-weight:640}
 .snippet{margin-top:6px;color:var(--body);font-size:.92rem;line-height:1.5;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
 .snippet.note{font-style:italic}
 .meta{font-weight:480;font-size:.85rem;color:var(--soft);gap:9px;flex-wrap:wrap;row-gap:3px;margin-bottom:7px}
-.meta span+span:before{content:'·';color:var(--soft);display:inline-block;margin-right:9px}
+.meta span+span:before{content:none}
 .meta .direct,.meta .new,.meta .gone{color:#086348;background:#e3f5ee;font-size:.76rem;font-weight:700;border-radius:6px;padding:2px 7px}
 .meta .new{color:#fff;background:var(--orange);animation:pop .5s var(--ease) both}
 .meta .gone{color:var(--soft);background:var(--chip)}
@@ -436,8 +435,7 @@ form{grid-template-columns:1fr}
 @media(max-width:355px){.logo{height:17px}.bar .views button{font-size:.78rem;padding-inline:6px}#pipeN{display:none}}
 
 /* Headline */
-h1 em{font-style:normal;background:linear-gradient(95deg,#ff7a3d,#c4410b 70%);-webkit-background-clip:text;background-clip:text;color:transparent;padding-right:.04em}
-.dark h1 em{background-image:linear-gradient(95deg,#ffc29b,#ff7a3d 75%)}
+h1 em{font-style:normal;color:var(--accent);padding-right:.04em}
 
 /* Projects posted on Switchyard */
 .outline{font-weight:650;font-size:.9rem;color:var(--accent);border:1.5px solid currentColor;border-radius:999px;padding:6px 14px;transition:background .2s}
