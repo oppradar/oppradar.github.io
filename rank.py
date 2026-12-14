@@ -3,16 +3,46 @@ import hashlib
 import re
 from sources import clean, canonical, epoch, iso
 
-# What the client wants automated. A post must match at least one to appear.
+# What the client wants built. A post must match at least one to appear.
+# Order matters: when a headline names several, the first match becomes the
+# lead's one browsing section, so "AI voice agent + website" files under voice.
 SKILLS={
-    'Chatbots & voice agents':r'chat ?bots?|ai (?:chat|support|receptionist|phone|calling|sales) ?(?:agent|assistant|bot)?s?|voice (?:agents?|ai|bots?|assistant)|vapi|retell|bland\.ai|whatsapp (?:bot|automation|ai|chatbot)|customer (?:support|service) (?:bot|ai|automation)|conversational ai|chatbase|botpress|voiceflow|manychat|ai assistant',
-    'Workflow automation':r'automat(?:e|es|ed|ing|ion|ions)|airtable|bubble\.io|weweb|activepieces|n8n|make\.com|integromat|zapier|power automate|rpa|uipath|pipedream|activepieces|apps script|webhooks?|api integrations?|integrat\w+ (?:with|between|our|my)|sync\w* (?:data|between)',
+    'Chatbots & voice agents':r'chat ?bots?|ai (?:chat|support|receptionist|phone|calling|sales|front desk) ?(?:agent|assistant|bot)?s?|voice (?:agents?|ai|bots?|assistant)|vapi|retell|bland\.ai|whatsapp (?:bot|automation|ai|chatbot)|customer (?:support|service) (?:bot|ai|automation)|conversational ai|chatbase|botpress|voiceflow|manychat|ai assistant|chat (?:assistant|widget|agent)s?|knowledge assistant|answering service|virtual receptionist|(?:call|phone) answering',
     'CRM & sales':r'customer relationship management|crm|odoo|hubspot|salesforce|gohighlevel|go ?high ?level|ghl|pipedrive|zoho|close\.io|follow.up (?:emails?|sequences?|automation)|lead (?:nurtur\w*|routing|follow.up)|booking (?:system|automation|bot)|appointment (?:booking|scheduling) (?:system|automation|bot)|email (?:sequences?|automation)|outreach automation|calendly',
-    'AI agents & integrations':r'ai agents?|agentic|llms?|gpt\S*|openai|chatgpt|claude|anthropic|gemini|langchain|langgraph|llamaindex|crewai|rag|retrieval.augmented|knowledge base|vector (?:database|db|store)s?|embeddings?|fine.tun\w*|mcp|custom gpts?|ai (?:integration|automation|workflow|tool|solution|app|feature|system|model|development)s?|generative ai|gen ?ai',
     'Lead gen & scraping':r'scrap\w+|crawl\w+|lead (?:scrap\w*|discovery|enrichment|generation (?:tool|system|automation|bot))|enrich\w*|apollo\.io|clay\.com|phantombuster|linkedin automation|prospect\w* automation',
-    'Websites':r'web portals?|web ?sites?|landing pages?|web ?designers?|web design|web developers?|web development|web apps?|website designers?|wordpress|shopify|squarespace|wix|webflow|woocommerce|online booking|booking page|online store|e-?commerce site|elementor|kajabi|bigcommerce|opencart|cubecart|magento|prestashop|drupal|joomla|gravity forms',
-    'Documents & data':r'(?:pdf|invoice|receipt|document|contract|form)s? (?:extract\w*|pars\w*|processing|automation|reader)|ocr|data extraction|report(?:ing)? automation|automated reports?|dashboard automation|spreadsheet automation|google sheets? automation'
+    'Documents & data':r'(?:pdf|invoice|receipt|document|contract|form)s? (?:extract\w*|pars\w*|processing|automation|reader)|ocr|data extraction|report(?:ing)? automation|automated reports?|dashboard automation|spreadsheet automation|google sheets? automation',
+    'Online stores':r'shopify|woocommerce|bigcommerce|opencart|cubecart|magento|prestashop|e-?commerce|online (?:store|shop)|storefront|print.on.demand|printify|etsy (?:shop|store)',
+    'Websites':r'web portals?|web ?sites?|landing pages?|web ?designers?|web design|web developers?|web development|website designers?|wordpress|squarespace|wix|webflow|online booking|booking page|elementor|kajabi|drupal|joomla|umbraco|gravity forms|(?:web )?hosting|domain names?|(?:portfolio|booking|business|company|personal|one.page|1.page|single.page) (?:site|page)',
+    'Apps & software':r'web ?apps?|mobile apps?|(?:ios|android|iphone) apps?|app (?:development|developer|builder)|(?:build|develop|create|design|launch|finish\w*|complete) (?:an? |my |our |the )?(?:[\w-]+ ){0,2}apps?|saas|mvp|software development|custom software|full.?stack|php|laravel|django|flask|react(?: native)?|next\.?js|node\.?js|vue\.?js|angular|flutter|supabase|firebase|lovable|bubble\.io|weweb|softr|glide|adalo|flutterflow|database|sql|api development|rest api|plugin development|(?:chrome|browser) extension|client portal|member portal|(?:management|booking|tracking|scheduling|ordering|delivery|inventory|dispatch|loyalty|membership|admin|quoting|invoicing) (?:apps?|systems?|platforms?|software|portals?|dashboards?)',
+    'Workflow automation':r'automat(?:e|es|ed|ing|ion|ions)|airtable|activepieces|n8n|make\.com|integromat|zapier|power automate|rpa|uipath|pipedream|apps script|webhooks?|api integrations?|integrat\w+ (?:with|between|our|my)|sync\w* (?:data|between)',
+    'AI agents & integrations':r'ai agents?|agentic|llms?|gpt\S*|openai|chatgpt|claude|anthropic|gemini|langchain|langgraph|llamaindex|crewai|rag|retrieval.augmented|knowledge base|vector (?:database|db|store)s?|embeddings?|fine.tun\w*|mcp|custom gpts?|ai (?:integration|automation|workflow|tool|solution|app|feature|system|model|development)s?|generative ai|gen ?ai'
 }
+SKILL_RE={k:re.compile(r'\b(?:'+v+r')\b') for k,v in SKILLS.items()}
+
+def categorise(head,words):
+    """All matching use cases, with the lead's main section first.
+
+    The headline decides the section (in SKILLS order). Without a headline match,
+    the body decides by the number of distinct mentions.
+    """
+    found=[k for k,r in SKILL_RE.items() if r.search(words)]
+    if not found:
+        return []
+    titled=[k for k in found if SKILL_RE[k].search(head)]
+    if titled:
+        main=titled[0]
+    else:
+        hits={k:len(set(m.group() for m in SKILL_RE[k].finditer(words))) for k in found}
+        main=max(found,key=lambda k:(hits[k],-found.index(k)))
+    return [main]+[k for k in found if k!=main]
+
+# Games, 3D art and trading bots are not agency client work.
+GAMES=re.compile(r'\b(?:roblox|unreal engine|ue[45](?:\.\d+)?|unity (?:game|3d|developer)|game (?:dev\w*|design\w*|mod\w*|server|animation|intro)|games?|minecraft|fivem|metahuman|blender|3d (?:model\w*|artist|animat\w*|character\w*|printing)|vtuber|trading (?:bot|algorithm|strategy)|metatrader|mt[45]|expert advisor|pine ?script|tradingview|crypto\w*|memecoin|smart contracts?|blockchain|web3|defi|nfts?|solana|ethereum|hyperliquid)\b')
+# Headline phrases seen on support, testing, sales and admin tasks that mention apps or databases.
+NOT_BUILD=re.compile(r'\b(?:usability (?:review|test\w*)|beta test\w*|app testers?|testers? (?:needed|wanted)|password recovery|insurance quotes|device setup|christmas cards?|enter [\w ]{0,25}addresses|address entry|growth (?:operator|lead|manager|hacker)|customer growth|marketing (?:lead|manager|specialist)|dialer|manual calling|manual [\w ]{0,30}collection|partnership|anti-?snoring|(?:senior|principal|staff|lead) [\w/ ]{0,25}(?:engineer|architect)s?\b(?! to))\b')
+# Agencies recruiting developers for their own clients: staffing, not a client brief.
+# Real estate, travel, insurance and care agencies are client businesses, so they stay.
+AGENCY_HIRE=re.compile(r'\b(?:developers?|engineers?|specialists?|experts?|builders?|freelancers?|contractors?|va|partners?)\b[^.!?]{0,60}\b(?:for|join) (?:a|an|our|my) (?!(?:[\w-]+ ){0,3}?(?:real estate|estate|property|letting|insurance|travel|staffing|recruitment|employment|talent|model\w*|care|nursing|home care|tutoring|immigration|marriage|adoption|funeral)\b)(?:[\w-]+ ){0,3}agency\b|\bwhite.?label\b|\bsubcontract\w*\b|\boverflow (?:work|projects)\b')
 MANUAL=r'\b(?:data entry|retyp\w*|copy[ -]paste|virtual assistant|cold call\w*|telemarket\w*|appointment setters?|sales reps?|setters?|ugc|voice ?over|voice actors?|video edit\w*|logo|graphic design\w*|ai training|conversation partner|annotat\w+|data labell?ing|promo video|video (?:production|creation)|animation)\b'
 HARDWARE=r'\b(?:plc|scada|arduino|microcontroller\w*|cnc|firmware|pcb|embedded (?:systems?|code|hardware|devices?)|electrical engineering|robotics?|3d print\w*|led (?:lights?|strips?|display|matrix|crown)|raspberry pi)\b'
 # Small businesses asking for recommendations are leads too, even without a budget.
@@ -88,7 +118,7 @@ PROJECT=re.compile(r'\b(?:hire|build|implement|looking for|set ?up|fix|launch|re
 
 # A client may need content for an existing site, or use AI to make that content.
 # In those cases require evidence of an actual software deliverable.
-BUILD_SCOPE=re.compile(r'\b(?:'+SKILLS['Websites']+r'|web ?pages?|e-?commerce|storefront|portals?|hosting|site|integration|api|automations?|automate|workflow|software development|plugin|crm|chatbot|dashboard|platform|saas|app|system)\b')
+BUILD_SCOPE=re.compile(r'\b(?:'+SKILLS['Websites']+'|'+SKILLS['Online stores']+r'|web ?pages?|e-?commerce|storefront|portals?|hosting|site|integration|api|automations?|automate|workflow|software development|plugin|crm|chatbot|dashboard|platform|saas|app|system)\b')
 BUILD_ACTION=re.compile(r'\b(?:build|design|develop|create|improve|migrate|fix|upgrade|redesign|implement|launch|maintain|set up|need|want)\w*\b[^.!?]{0,45}\b(?:website|web app|online store|shopify store|landing page|e-?commerce site|web portal|automated workflow|crm system)\b')
 MEDIA_TASK=re.compile(r'\b(?:photography|photoshoot|photo shoot|stock photos|videos?|videography|podcasts?|illustration|animation|editing|copywriting|content creation|voiceover|(?:generate|provide|deliver) (?:\w+ ){0,4}leads)\b')
 
@@ -98,7 +128,7 @@ def relevant(head,words,kind):
     if re.search(r'\b(?:buy|purchase|rent) (?:a |an )?(?:team )?(?:seat|account) for\b',words):
         return False
     # A website can be the advertising destination, not the requested work.
-    if kind=='freelancer':
+    if kind in ('freelancer','pph'):
         if not TECH_TASK.search(head) and re.search(r'\b(?:inside sales|sales ?person|sales closer|sales team|follow.up calls|outbound (?:business )?calls|consulting packages|photo resiz\w*|image resiz\w*)\b',head):
             return False
         if not BUILD_SCOPE.search(head) and re.search(r'\b(?:making|make|place|placing) outbound (?:business )?calls\b',words[:300]):
@@ -160,7 +190,7 @@ def assess(post,now,cfg):
     if not relevant(head,words,post['kind']):
         return None
     pitch=t[:250]
-    if post['kind']=='freelancer':
+    if post['kind'] in ('freelancer','pph'):
         # Buyers often describe a Services page they want built.
         pitch=re.sub(r'\b(?:adding|displaying|listing|showcasing|describing|showcase|list|display) (?:all )?(?:of )?my services\b','',pitch)
     if any(re.search(pattern,t) for pattern in [EXCLUDE,RISK,SALARY]) or re.search(SELL,pitch):
@@ -170,7 +200,7 @@ def assess(post,now,cfg):
     if not english(words) or re.search(NONTARGET_MONEY,t):
         return None  # English-speaking markets only
     where=countries(words)
-    if post['kind']=='freelancer':
+    if post['kind'] in ('freelancer','pph'):
         market=post.get('client_market') or body.rsplit('Client location: ',1)[-1].rsplit(', ',1)[-1].rstrip('.')
         if market in MARKET_CODES:
             where=[MARKET_CODES[market]]
@@ -188,21 +218,29 @@ def assess(post,now,cfg):
     gh=post['kind']=='github'
     if not (post['board'] or gh or asking or re.search(BUY,t) or re.search(r'\[(task|hiring)\]',t)):
         return None
-    skills=[k for k,v in SKILLS.items() if re.search(r'\b(?:'+v+r')\b',words)]
-    if post['kind']=='freelancer' and skills==['Websites'] and not BUILD_SCOPE.search(head):
+    skills=categorise(head,words)
+    if GAMES.search(head) and not re.search(r'\b(?:web ?site|landing page|shopify|wordpress|crm|chatbot|automat\w*)\b',head):
+        return None  # games, 3D art and trading tools
+    if AGENCY_HIRE.search(head) or AGENCY_HIRE.search(words[:300]):
+        return None  # agencies staffing their own client work
+    if NOT_BUILD.search(head):
+        return None
+    if skills[:1]==['Apps & software'] and not (SKILL_RE['Apps & software'].search(head) or re.search(r'\b(?:apps?|application|platform|portal|api|software|system|saas|mvp|tracker|dashboard|ipad|iphone|android|ios)\b',head)):
+        return None  # "app" or "database" only in the body is too weak for software work
+    if post['kind'] in ('freelancer','pph') and skills in (['Websites'],['Online stores']) and not BUILD_SCOPE.search(head):
         if not BUILD_ACTION.search(words) and not re.search(r'\b(?:migration|full.stack|php|laravel|front.end|back.end|web hosting|domain name|web developer|site migration)\b',words):
             return None
     if post['source']=='Bubble' and re.search(r'\b(?:my app|finishing app|build an app|help with (?:an |the )?app)\b',words) and not skills:
-        skills=['Websites']
+        skills=['Apps & software']
     if re.search(OFFTOPIC,head) and not re.search(r'\b(?:build|develop\w*|redesign|automat\w*|chatbot|crm|integrat\w*|app|platform|portal|workflow)\b',head):
         return None  # marketing or other non-build work
     if re.search(HARDWARE,t):
         return None  # industrial and hardware automation, not agency work
-    if re.search(MANUAL,words) and not (TECH_TASK.search(head) or re.search(r'\bautomat',words) or ('Websites' in skills and re.search(r'\b(?:web ?site|web design|wordpress|shopify)\b',head) and not re.search(MANUAL,head))):
+    if re.search(MANUAL,words) and not (TECH_TASK.search(head) or re.search(r'\bautomat',words) or (('Websites' in skills or 'Online stores' in skills) and re.search(r'\b(?:web ?site|web design|wordpress|shopify)\b',head) and not re.search(MANUAL,head))):
         return None  # manual services, not automation work
     amounts=list(dict.fromkeys(m.group().rstrip(',.') for m in MONEY.finditer(content)))[:4]
     currency=post.get('currency') or ''
-    if post['kind']=='freelancer':
+    if post['kind'] in ('freelancer','pph'):
         market_budget=post.get('client_budget') or ''
         if not market_budget and 'Budget: ' in body:
             market_budget=body.rsplit('Budget: ',1)[-1].split('Client location:')[0]
@@ -299,7 +337,7 @@ def fingerprint(post):
     if post.get('kind')=='freetender':
         # Match identical notices even if two feeds give different links.
         return ('tender',post['title'].casefold(),text,post['deadline'][:10])
-    if post.get('kind')=='freelancer':
+    if post.get('kind') in ('freelancer','pph'):
         # Reposts can change price or bid count without changing the brief.
         brief=text.split('budget:')[0].strip()
         if len(brief)>=160:

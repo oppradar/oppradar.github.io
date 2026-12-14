@@ -64,6 +64,11 @@ def jobs(cfg,now):
             elif kind == 'freelancer':
                 endpoint = 'https://www.freelancer.com/api/projects/0.1/projects/active/?' + url.urlencode(dict(
                     query=phrase,limit=100,full_description='true',owner_info='true'))
+            elif kind == 'pph':
+                # Public listing pages only (robots.txt allows these paths and ?page=).
+                if not re.fullmatch(r'[a-z-]+(?:\?page=[2-5])?',phrase):
+                    raise ValueError('unexpected PeoplePerHour path')
+                endpoint = 'https://www.peopleperhour.com/freelance-jobs/'+phrase
             elif kind == 'reddit':
                 base = 'https://oauth.reddit.com/r/'+url.quote(s['subreddits'],safe='+')
                 endpoint = (base+'/search?'+url.urlencode(dict(q=phrase,restrict_sr=1,sort='new',t='week',limit=100,raw_json=1))
@@ -105,7 +110,7 @@ def reddit_token():
 
 def fetch(endpoint,etag=''):
     headers={'User-Agent':'OpportunityRadar/1.0 (personal feed reader)', 'Accept':'*/*'}
-    if url.urlsplit(endpoint).netloc=='freetender.net':
+    if url.urlsplit(endpoint).netloc in ('freetender.net','www.peopleperhour.com'):
         headers['User-Agent']='SwitchyardRadar/1.0 (+https://github.com/oppradar/oppradar.github.io/issues)'
     if url.urlsplit(endpoint).netloc=='oauth.reddit.com':
         headers.update({'User-Agent':os.environ['RADAR_REDDIT_USER_AGENT'],'Authorization':'Bearer '+reddit_token()})
@@ -176,6 +181,41 @@ def free_tenders(obj):
                    url=link,published=day,deadline=t['closing_date'],client_budget=budget,currency=code,client_market=market)
 
 
+# PeoplePerHour renders each listing page with its data as one JSON object.
+PPH_STATE=b'window.PPHReact.initialState='
+PPH_LINK=re.compile(r'https://www\.peopleperhour\.com/freelance-jobs/[a-z0-9-]+/[a-z0-9-]+/[a-z0-9-]+-\d+')
+
+def pph_time(raw):
+    """Listing times are London local time without an offset."""
+    when=dt.datetime.strptime(raw,'%Y-%m-%d %H:%M:%S')
+    try:
+        from zoneinfo import ZoneInfo
+        return when.replace(tzinfo=ZoneInfo('Europe/London')).astimezone(UTC).isoformat()
+    except Exception:
+        return when.replace(tzinfo=UTC).isoformat()
+
+def pph_jobs(data,allowed):
+    start=data.find(PPH_STATE)
+    if start<0:
+        raise ValueError('PeoplePerHour page without listing data')
+    state,_=json.JSONDecoder().raw_decode(data[start+len(PPH_STATE):].decode('utf-8','replace'))
+    for item in (state.get('entities') or {}).get('projects',{}).values():
+        a=item.get('attributes') or {}
+        client=a.get('client') or {}
+        country=client.get('country') or ''
+        link=a.get('url') or ''
+        if a.get('item_type')!='job' or a.get('item_state')!='open' or not a.get('open') or a.get('privacy')!='P':
+            continue
+        if not PPH_LINK.fullmatch(link) or (allowed and country not in allowed):
+            continue
+        sign={'GBP':'£','USD':'$','EUR':'€'}.get(a.get('currency'),'')
+        hourly='/hr' if a.get('project_type')=='hourly' else ''
+        budget=f"Budget: {sign}{a['budget']:g}{hourly} {a.get('currency','')}" if sign and a.get('budget') else ''
+        where=', '.join(x for x in (client.get('city'),country) if x)
+        yield dict(title=clean(a.get('title')),text=' '.join(x for x in (clean(a.get('proj_desc')),budget+'.' if budget else '','Client location: '+where+'.' if where else '') if x),
+                   published=pph_time(a['posted_dt']),url=link,client_market=country,client_budget=budget,
+                   currency=a.get('currency') or '',replies=a.get('proposalCount'))
+
 def parse(s,data):
     kind=s['kind']
     if kind=='rss':
@@ -183,6 +223,9 @@ def parse(s,data):
             if s.get('include_path') and not url.urlsplit(row.get('url') or '').path.startswith(s['include_path']):
                 continue
             yield row
+        return
+    if kind=='pph':
+        yield from pph_jobs(data,set(s.get('countries',[])))
         return
     obj=json.loads(data)
     if kind=='freetender':

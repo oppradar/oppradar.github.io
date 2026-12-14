@@ -102,18 +102,21 @@ const isNew=p=>baseline>0&&Date.parse(p.published)>baseline;
 const lanes={all:'All',direct:'Direct',market:'Marketplaces',tender:'Tenders'};
 const lane=p=>p.deadline?'tender':p.marketplace?'market':'direct';
 const type=p=>!p.amounts.length?'unknown':p.amounts.some(s=>/\/hr|\/hour|per hour/i.test(s))?'hourly':'fixed';
+// Each lead sits in one section: the first of its categories (chosen from the headline by rank.py).
 const categories={
-  'Websites':['web','Websites',/web\s?site|wordpress|wix|shopify|webflow|landing page|storefront|web design|squarespace/i],
-  'Chatbots & voice agents':['voice','Chatbots & voice',/bot\b|voice|receptionist|answering/i],
-  'CRM & sales':['crm','CRM & sales',/crm|hubspot|highlevel|salesforce|klaviyo|pipedrive/i],
-  'Workflow automation':['flow','Automation',/n8n|automat|zapier|make\.com|workflow/i],
-  'AI agents & integrations':['ai','AI & integrations',/\bai\b|claude|gpt|agent|mcp|llm/i],
-  'Lead gen & scraping':['scrape','Lead gen',/scrap|lead gen|leads?\b|prospect/i],
-  'Documents & data':['data','Documents & data',/data|pdf|excel|document|spreadsheet/i]
+  'Websites':['web','Websites'],
+  'Online stores':['cart','Online stores'],
+  'Chatbots & voice agents':['voice','Chatbots & voice'],
+  'Workflow automation':['flow','Automation'],
+  'CRM & sales':['crm','CRM & sales'],
+  'AI agents & integrations':['ai','AI & integrations'],
+  'Apps & software':['app','Apps & software'],
+  'Lead gen & scraping':['scrape','Lead gen'],
+  'Documents & data':['data','Documents & data']
 };
+const section=p=>p.categories[0]||'';
 function mainCategory(p){
-  const key=Object.keys(categories).find(c=>p.categories.includes(c)&&categories[c][2].test(p.title));
-  return categories[key||p.categories[0]]||['leads',p.categories[0]||'Project'];
+  return categories[section(p)]||['leads',section(p)||'Project'];
 }
 function ago(t){
   const m=Math.max(0,Math.floor((Date.now()-Date.parse(t))/60000));
@@ -204,6 +207,8 @@ for(const d of [panel,drawer])d.addEventListener('click',e=>{
 // ---------- Opener template (plain text, no AI) ----------
 const PITCH={
   web:'We design and build fast, mobile-friendly websites that turn visitors into enquiries.',
+  cart:'We build and fix online stores on Shopify and WooCommerce, from product pages to checkout.',
+  app:'We build web and mobile apps, from a first version to adding features to existing software.',
   voice:'We set up AI receptionists and chatbots that answer calls and messages around the clock, book appointments and hand over to your team.',
   flow:'We automate repetitive admin with tools like n8n, Make and Zapier, so work moves between your apps without copy and paste.',
   crm:'We set up and connect CRMs such as HubSpot and GoHighLevel, so every lead is captured, followed up and tracked.',
@@ -346,13 +351,13 @@ $('#filters').onclick=()=>{
   };
   show('Filters',f);
 };
-function catList(){return [...new Set(data.items.flatMap(p=>p.categories))].sort((a,b)=>(Object.keys(categories).indexOf(a)+99)%99-(Object.keys(categories).indexOf(b)+99)%99||a.localeCompare(b))}
+function catList(){return [...new Set(data.items.map(section).filter(Boolean))].sort((a,b)=>(Object.keys(categories).indexOf(a)+99)%99-(Object.keys(categories).indexOf(b)+99)%99||a.localeCompare(b))}
 function base(p,ignore=''){
   if(!live(p))return false;
   if(stageOf(p)==='passed'&&!state.hidden)return false;
   if(Date.now()-Date.parse(p.published)>Number(state.h)*3600000)return false;
   if(state.source&&state.source!==p.source)return false;
-  if(ignore!=='cat'&&state.cat&&!p.categories.includes(state.cat))return false;
+  if(ignore!=='cat'&&state.cat&&section(p)!==state.cat)return false;
   if(ignore!=='region'&&state.region&&!(state.region==='unknown'?!p.countries.length:p.countries.includes(state.region)))return false;
   if(state.type&&type(p)!==state.type||state.budget&&!p.amounts.length||state.local&&!p.badges.includes('Small business'))return false;
   if(!state.all&&type(p)==='fixed'&&p.budget_usd!=null&&p.budget_usd<data.meta.min_budget)return false;
@@ -401,7 +406,7 @@ function updateCounts(){
 let animate=true;
 function renderCats(){
   const nav=$('#cats'),pool=filtered('cat'),counts={};
-  for(const p of pool)for(const c of p.categories)counts[c]=(counts[c]||0)+1;
+  for(const p of pool){const c=section(p);if(c)counts[c]=(counts[c]||0)+1}
   const mk=(key,label,ic,n)=>{
     const b=button('',()=>{state.cat=state.cat===key?'':key;state.view='';change()},'chip');
     b.append(icon(ic),el('span','',label),el('b','',n));b.setAttribute('aria-pressed',state.cat===key);return b;
@@ -518,7 +523,7 @@ function renderRail(){
   if(!railBuilt){nums.replaceChildren(...stats.map(([k,label])=>{const d=el('div','num');d.dataset.k=k;d.append(el('b','','0'),el('span','',label));return d}))}
   for(const [k,,v,fmt] of stats)countUp(nums.querySelector(`[data-k="${k}"] b`),v,fmt);
   // Categories
-  const counts={};for(const p of items)for(const c of p.categories)counts[c]=(counts[c]||0)+1;
+  const counts={};for(const p of items){const c=section(p);if(c)counts[c]=(counts[c]||0)+1}
   const top=Object.entries(counts).sort((a,b)=>b[1]-a[1]).slice(0,7),max=Math.max(1,...top.map(x=>x[1]));
   $('#bars').replaceChildren(...top.map(([c,n])=>{
     const b=button('',()=>{state.cat=c;state.view='';change();scrollToList()},'barRow');

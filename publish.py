@@ -85,7 +85,7 @@ def public(items,cfg):
         out.append(dict(id=p['id'],marketplace=market,countries=p.get('countries',[]),budget_usd=budget_usd(p['amount_mentions'],p.get('currency')),currency=p.get('currency') or '',
                         deadline=p.get('deadline'),
                         tools=[k for k,v in TOOLS.items() if re.search(v,text)],title=p['title'],url=p['url'],source=p['source'].split(' / ')[0],
-                        published=p['published'],score=p['score'],categories=[p['category']] if p.get('category') else p['skills'],
+                        published=p['published'],score=p['score'],categories=[p['category']] if p.get('category') else p['skills'],  # first is the lead's section
                         amounts=p['amount_mentions'],timing=p['timing'],replies=p['replies'],
                         badges=badges,
                         cautions=[CAUTIONS.get(c,c) for c in p['checks'] if c not in HIDDEN],excerpt=excerpt))
@@ -116,7 +116,7 @@ def topic_feeds(rows,status,base,title,out):
     '''One Atom feed per category and per market, so agencies can follow just their niche.'''
     (out/'feeds').mkdir(exist_ok=True)
     listed=[dict(kind='all',name='All leads',href='feed.xml',count=len(rows))]
-    groups=[('category',c,[p for p in rows if c in p['categories']]) for c in sorted({c for p in rows for c in p['categories']})]
+    groups=[('category',c,[p for p in rows if p['categories'][:1]==[c]]) for c in sorted({p['categories'][0] for p in rows if p['categories']})]  # main section only
     groups+=[('market',m,[p for p in rows if m in p['countries']]) for m in MARKET_SLUGS]
     keep=set()
     for kind,name,picked in groups:

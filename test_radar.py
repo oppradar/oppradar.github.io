@@ -37,7 +37,7 @@ class Ranking(unittest.TestCase):
         self.assertIsNone(score('Need someone to walk my dog today, will pay £550'))
         p=score('Looking to hire someone to build a RAG chatbot with OpenAI for our clinic. Budget $800')
         self.assertEqual(p['skills'],['Chatbots & voice agents','AI agents & integrations'])
-        self.assertEqual(score('Need a GoHighLevel expert to set up follow-up automation. $1,000')['skills'],['Workflow automation','CRM & sales'])
+        self.assertEqual(score('Need a GoHighLevel expert to set up follow-up automation. $1,000')['skills'],['CRM & sales','Workflow automation'])
         self.assertIn('location or language restricted',score('Hiring an n8n developer £550 today, US only')['checks'])
         self.assertIsNone(score('[Bounty Proposal] automation importer $300'))
         for text in ('Need someone for data entry into Excel, $300','Hiring an appointment setter for our agency, $500'):
@@ -47,6 +47,28 @@ class Ranking(unittest.TestCase):
         self.assertIsNone(score(tagged))  # the marketplace tag list alone does not count
         self.assertIsNone(score('Need help with PLC automation for a factory line. $900'))
         self.assertIsNone(score('AI automation lead-gen partnership: 30% of revenue, need n8n help'))
+    def test_one_section_per_lead(self):
+        # The headline decides the section, so a voice job that mentions a website is not a website lead.
+        voice=score('Need an AI voice agent to answer calls for our clinic website. Budget $900')
+        self.assertEqual(voice['skills'][0],'Chatbots & voice agents')
+        self.assertIn('Websites',voice['skills'])
+        self.assertEqual(score('Need a Shopify store built for my candle business. Budget $800')['skills'][0],'Online stores')
+        self.assertEqual(score('Need a booking app built for my salon, iOS and Android. Budget $2,000')['skills'][0],'Apps & software')
+        self.assertEqual(score('Looking for someone to redesign my plumbing website. Budget $600')['skills'],['Websites'])
+        # Without a headline match, the body decides by its mentions.
+        p=score('Need help this week. Budget $700',)
+        self.assertIsNone(p)
+    def test_staffing_and_games(self):
+        for text in ('Hiring: long-term Make + AI voice developer for a US agency. Budget $1,500',
+                     '[Hiring] n8n developer for our digital marketing agency, white label work. $900',
+                     'Need a Roblox game developer for my game. Budget $500',
+                     'Build a crypto trading bot for MT5. Budget $700',
+                     'FileMaker Password Recovery. Need access to our database today, $300',
+                     'Enter Christmas Card Addresses into our database. $250',
+                     'Organize office projects and deadlines. Our team uses a web app and database. $400',
+                     'Novani Mobile App Usability Review. $300'):
+            self.assertIsNone(score(text),text)
+        self.assertIsNotNone(score('Need a web developer for my real estate agency website. Budget $1,200'))
     def test_small_business_markets(self):
         p=score('Can anyone recommend a good web designer? I run a small plumbing business in Leeds and need a simple website.')
         self.assertEqual((p['skills'],p['countries'],p['local']),(['Websites'],['UK'],True))
@@ -138,6 +160,25 @@ class Readers(unittest.TestCase):
         self.assertIn('Budget: $250 - $750 USD. Client location: Austin, United States.',rows[0]['text'])
         p=rank.assess(rank.normal(rows[0],dict(src,buyer_board=True)),NOW,CFG)
         self.assertEqual((p['countries'],p['local'],p['amount_mentions'][0]),(['US'],True,'$250 - $750'))
+    def test_peopleperhour_page(self):
+        def job(i,country,state='open',posted='2026-12-13 18:30:00'):
+            return {str(i):dict(attributes=dict(proj_id=i,title=f'Website for my bakery {i}',proj_desc='Need a simple website with an order form.',
+                budget=600,currency='GBP',project_type='fixed_price',posted_dt=posted,item_type='job',item_state=state,open=True,privacy='P',
+                url=f'https://www.peopleperhour.com/freelance-jobs/technology-programming/website-development/website-for-my-bakery-{i}',
+                proposalCount=7,client=dict(country=country,city='Leeds')))}
+        projects={**job(1,'United Kingdom'),**job(2,'India'),**job(3,'United Kingdom',state='closed')}
+        page=b'<html><script>window.PPHReact={};window.PPHReact.initialState='+json.dumps(dict(entities=dict(projects=projects))).encode()+b';</script></html>'
+        src=dict(kind='pph',name='PeoplePerHour',countries=['United Kingdom'])
+        rows=list(sources.parse(src,page))
+        self.assertEqual(len(rows),1)
+        self.assertEqual((rows[0]['published'][:16],rows[0]['client_budget'],rows[0]['replies']),('2026-12-13T18:30','Budget: £600 GBP',7))
+        p=rank.assess(rank.normal(rows[0],dict(src,buyer_board=True)),NOW,CFG)
+        self.assertEqual((p['countries'],p['amount_mentions'],p['skills'][0]),(['UK'],['£600'],'Websites'))
+        self.assertEqual(rank.normal(rows[0],src)['source'],'PeoplePerHour')
+        with self.assertRaises(ValueError):
+            list(sources.parse(src,b'<html>maintenance</html>'))
+        with self.assertRaises(ValueError):
+            list(sources.jobs(dict(CFG,sources=[dict(src,queries=['../login'])]),NOW))
     def test_social_sellers(self):
         src=dict(kind='bluesky',name='B')
         def social(text): return rank.assess(rank.normal(dict(row(text),source='B'),src),NOW,CFG)
@@ -387,6 +428,7 @@ class Workflow(unittest.TestCase):
         self.assertEqual(feeds['All leads']['href'],'feed.xml')
         self.assertTrue((site/feeds['UK']['href']).is_file())
         cat=next(f for f in meta['feeds'] if f['kind']=='category')
+        self.assertEqual(sum(f['count'] for f in meta['feeds'] if f['kind']=='category'),sum(1 for p in json.loads((site/'feed.json').read_text())['items'] if p['categories']))
         import xml.etree.ElementTree as ET
         root=ET.parse(site/cat['href']).getroot()
         self.assertEqual(len(root.findall('{http://www.w3.org/2005/Atom}entry')),cat['count'])
