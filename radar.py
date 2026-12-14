@@ -122,6 +122,14 @@ def fetch_group(group,now,known):
 
 def collect(db,cfg,now):
     groups=defaultdict(list)
+    known=set()
+    incomplete=set()
+    for r in db.execute('SELECT data FROM posts WHERE published>=?',(now-cfg['watch_hours']*3600,)):
+        post=json.loads(r[0])
+        if post.get('detailed'):
+            known.add(post['url'])
+        elif post['kind']=='forum' and not post.get('inactive') and not post.get('text'):
+            incomplete.add(post['source'])
     for name,s,url in sources.jobs(cfg,now):
         last=dict(db.execute('SELECT * FROM feeds WHERE name=?',(name,)).fetchone() or {})
         # A few seconds' launch jitter must not turn a 15-minute feed into a 30-minute one.
@@ -130,8 +138,11 @@ def collect(db,cfg,now):
         if last and not last['failures'] and 'topic details unavailable' not in last['message']:
             due=min(due,last['checked']+int(s['minutes']*60))-60
         if due<=now:
+            # An unchanged forum index can still have briefs waiting for a first read.
+            # Request that index again on the usual schedule until the backlog is read.
+            if s['kind']=='forum' and not s.get('no_enrich') and name in incomplete:
+                last['etag']=''
             groups[urlsplit(url).netloc].append((name,s,url,last))
-    known={p['url'] for p in (json.loads(r[0]) for r in db.execute("SELECT data FROM posts")) if p.get('detailed')}
     with futures.ThreadPoolExecutor(max_workers=6) as pool:
         for results in pool.map(lambda g:fetch_group(g,now,known),groups.values()):
             for name,s,tag,rows,error,last in results:

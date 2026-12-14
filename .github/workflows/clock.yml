@@ -35,7 +35,8 @@ jobs:
           fi
           # Only the fixed workflows on main can be triggered. Never execute repository code here.
           runs=$(gh api "$api/workflows/update.yml/runs?branch=main&per_page=12")
-          recent=$(jq --argjson now "$now" '[.workflow_runs[] | select((.status!="completed" or .conclusion=="success") and ($now - (.created_at | fromdateiso8601) < 840))] | length' <<< "$runs")
+          # A code-only redeploy can reuse cached data. It does not replace a regular check.
+          recent=$(jq --argjson now "$now" '[.workflow_runs[] | select((.status!="completed" or (.conclusion=="success" and .event!="push")) and ($now - (.created_at | fromdateiso8601) < 840))] | length' <<< "$runs")
           if (( recent == 0 )); then
             echo "No recent refresh. Starting the feed workflow."
             gh api --method POST "$api/workflows/update.yml/dispatches" -f ref=main

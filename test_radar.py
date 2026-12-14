@@ -225,6 +225,14 @@ class Workflow(unittest.TestCase):
         self.assertEqual(publish.budget_usd(p['amount_mentions'],p['currency']),548)
         self.assertIsNone(publish.budget_usd(['$50/hr'],'USD'))
         self.assertIsNone(rank.assess(rank.normal(dict(r,client_market=''),source),NOW,CFG))
+    def test_social_vacancies_vs_builds(self):
+        src=dict(kind='mastodon',name='Mastodon')
+        for text in ('Open Role! Senior Software Engineer, LLM Evaluation Remote contract. Hiring today. $650.',
+                     'Hiring developers for datasets for LLM training, remote contract, $40/hr.',
+                     'We need an AI trainer to review chatbot answers, $250. Apply now.'):
+            self.assertIsNone(rank.assess(rank.normal(row(text),src),NOW,CFG))
+        good='I need a developer to build an LLM evaluation dashboard for our chatbot. Budget $900.'
+        self.assertIsNotNone(rank.assess(rank.normal(row(good),src),NOW,CFG))
     def test_forum_waits_for_body_and_checks_region(self):
         src=dict(kind='forum',name='n8n',buyer_board=True)
         request=row('Hiring a remote n8n automation developer')
@@ -235,6 +243,17 @@ class Workflow(unittest.TestCase):
     def test_only_job_board_rss(self):
         xml=b'<rss><channel>'+b''.join(b'<item><title>Help with CRM</title><link>https://example.org/'+folder+b'/post</link></item>' for folder in (b'jobs-board-16',b'questions'))+b'</channel></rss>'
         self.assertEqual(len(list(sources.parse(dict(kind='rss',include_path='/jobs-board-16/'),xml))),1)
+    def test_forum_continues_unread_briefs_after_index_caching(self):
+        src=dict(name='Board',kind='forum',minutes=15,url='https://example.org/board')
+        cfg=dict(CFG,sources=[src])
+        radar.ingest(self.db,[dict(row(),text='')],src,NOW,CFG)
+        self.db.execute("insert into feeds values('Board',?,?,?,?,?,?,?)",(NOW,NOW-900,NOW-900,0,'old-tag','ok',1))
+        with patch('sources.fetch',return_value=(b'{"topic_list":{"topics":[]}}','new-tag')) as fetch:
+            radar.collect(self.db,cfg,NOW)
+            fetch.assert_called_once_with(src['url'],'')
+            radar.ingest(self.db,[dict(row(),detailed=True)],src,NOW,CFG)
+            radar.collect(self.db,cfg,NOW+900)
+            self.assertEqual(fetch.call_args.args,(src['url'],'new-tag'))
     def test_schedule_jitter_and_backoff(self):
         cfg=dict(CFG,sources=[dict(kind='hn',name='HN',minutes=15)])
         with patch('sources.fetch',return_value=(b'{"hits":[]}', 'a')) as fetch:

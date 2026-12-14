@@ -98,7 +98,9 @@ def relevant(head,words,kind):
     if re.search(r'\b(?:translator|manual photoshop|resell(?:er|ing)|photoshop edit|manual retouching)\b',words[:200]) and not TECH_TASK.search(head):
         return False
     if kind in ('bluesky','mastodon','reddit','rss','forum','hn'):
-        if re.search(r'\b(?:new job opening|join our team|job opportunity|job alert|full.time remote|available for (?:a |your )?project|open to freelance|promoting my|my hourly rate|job application|seeking work)\b',words[:300]):
+        if re.search(r'\b(?:new job opening|open roles?|open positions?|apply now|apply here|apply today|careers? at|job vacancy|we.re recruiting|join our team|job opportunity|job alert|full.time remote|available for (?:a |your )?project|open to freelance|promoting my|my hourly rate|job application|seeking work)\b',words[:300]):
+            return False
+        if re.search(r'\b(?:pay discussed during screening|datasets? for (?:ai|llm) training|hiring (?:ai |llm )?(?:raters?|evaluators?|trainers?)|ai trainer|llm (?:evaluation|training) (?:role|job|remote)|data annotation job)\b',words):
             return False
         if kind in ('bluesky','mastodon','reddit') and (len(words)<38 or SOCIAL_OFFER.search(words)):
             return False

@@ -131,7 +131,7 @@ function sources(){
   show('Source status',el('p','','Feed published '+dateTime(data.meta.generated)+'. Checks target every 15 minutes. Some sources have longer intervals. A successful check may find no matching requests.'));
   for(const s of data.meta.sources){
     const row=el('div','sourceLine'),n=data.items.filter(i=>i.source===s.name).length;
-    row.append(el('span','',s.name+' · '+n),el('span','',(s.ok===s.total?'Checked':s.ok?'Partial':'Unavailable')+(s.checked?' '+ago(new Date(s.checked*1000).toISOString()):'')));
+    row.append(el('span','',s.name+' · '+n),el('span','',(s.ok===s.total?'Checked':s.ok?'Partial':s.limited?'Rate limited':'Unavailable')+(s.checked?' '+ago(new Date(s.checked*1000).toISOString()):'')));
     contents.append(row);
   }
   const note=el('p','hint','Counts include smaller projects. Contains public sector information licensed under the ');

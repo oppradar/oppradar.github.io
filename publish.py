@@ -115,6 +115,8 @@ def publish(items,status,cfg,out):
         name=f['name'].split(' / ')[0]
         ok=not f['failures'] and f['success']>0
         fam=families.setdefault(name,dict(name=name,ok=0,total=0,checked=0))
+        if not ok and '429' in (f.get('message') or ''):
+            fam['limited']=True
         fam['ok']+=ok
         fam['total']+=1
         fam['checked']=max(fam['checked'],f['checked'] or 0)
