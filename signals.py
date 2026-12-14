@@ -11,6 +11,7 @@ import re
 import time
 import urllib.parse as up
 import urllib.request as http
+from pathlib import Path
 
 import sources
 
@@ -225,6 +226,16 @@ SOURCES = [
     ('Los Angeles Open Data', 3 * 3600, los_angeles),
     ('Chicago Data Portal', 3 * 3600, chicago),
 ]
+# Required, word for word, where a Chicago Data Portal application is shown.
+# https://www.chicago.gov/city/en/narr/foia/data_disclaimer.html
+CHICAGO_DISCLAIMER = (
+    "This site provides applications using data that has been modified for use from its original source, "
+    "www.cityofchicago.org, the official website of the City of Chicago. The City of Chicago makes no claims "
+    "as to the content, accuracy, timeliness, or completeness of any of the data provided at this site. "
+    "The data provided at this site is subject to change at any time. It is understood that the data provided "
+    "at this site is being used at one\u2019s own risk."
+)
+
 CREDITS = {
     'Food Standards Agency': ('Food Standards Agency, Open Government Licence v3.0', 'https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/'),
     'DataSF': ('DataSF, City and County of San Francisco', 'https://datasf.org/opendata/terms-of-use/'),
@@ -252,8 +263,9 @@ def collect(db, now, budget=120):
                        (name, now - every + 3600, str(err)[:200]))
         db.commit()
 
-def build(db, out, now):
-    collect(db, now)
+def stored(db):
+    """Last good copy of each source. A failed refresh does not erase it."""
+    db.execute('CREATE TABLE IF NOT EXISTS signals (source TEXT PRIMARY KEY, checked INTEGER, success INTEGER, data TEXT, message TEXT)')
     items, feeds = [], []
     for name, every, _ in SOURCES:
         row = db.execute('SELECT success,data,message FROM signals WHERE source=?', (name,)).fetchone()
@@ -268,10 +280,92 @@ def build(db, out, now):
         if key not in seen:
             seen.add(key)
             unique.append(p)
+    return unique, feeds
+
+
+def write_signals(out, now, unique, feeds):
     meta = dict(generated=sources.iso(now), count=len(unique), window_days=WINDOW_DAYS, sources=feeds)
+    if any(f['name'] == 'Chicago Data Portal' and f['count'] for f in feeds):
+        meta['chicago_disclaimer'] = CHICAGO_DISCLAIMER
     out.mkdir(parents=True, exist_ok=True)
     tmp = out / 'signals.json.tmp'
     tmp.write_text(json.dumps(dict(meta=meta, items=unique), ensure_ascii=False, separators=(',', ':')), encoding='utf8')
     tmp.replace(out / 'signals.json')
     print('New businesses:', len(unique), {f['name']: f['count'] for f in feeds}, flush=True)
     return meta
+
+
+def publish_cached(db, out, now):
+    """Write the last good list before any network call, so a timeout still leaves a file."""
+    unique, feeds = stored(db)
+    if not unique and not feeds:
+        return None
+    return write_signals(out, now, unique, feeds)
+
+
+def build(db, out, now):
+    collect(db, now)
+    unique, feeds = stored(db)
+    return write_signals(out, now, unique, feeds)
+
+
+def attach_meta(out, meta):
+    """Put the new-business count on the lead feed. The tab stays hidden without it."""
+    if not meta:
+        return
+    out = Path(out) if not isinstance(out, Path) else out
+    path = out / 'feed.json'
+    if not path.is_file():
+        return
+    feed = json.loads(path.read_text(encoding='utf8'))
+    block = dict(count=meta.get('count') or 0, sources=meta.get('sources') or [])
+    if meta.get('chicago_disclaimer'):
+        block['chicago_disclaimer'] = meta['chicago_disclaimer']
+    feed.setdefault('meta', {})['signals'] = block
+    tmp = path.with_name('feed.json.tmp')
+    tmp.write_text(json.dumps(feed, ensure_ascii=False, indent=1), encoding='utf8')
+    tmp.replace(path)
+    page = out / 'index.html'
+    if not page.is_file():
+        return
+    try:
+        import summaries
+        page.write_text(summaries.patch_page(page.read_text(encoding='utf8'), feed), encoding='utf8')
+    except Exception as err:
+        print('New businesses: feed count updated, page left as published:', err, flush=True)
+
+
+def run(data, out):
+    import sqlite3
+    data, out = Path(data), Path(out)
+    db = sqlite3.connect(data / 'radar.sqlite', timeout=10)
+    now = int(time.time())
+    try:
+        restored = publish_cached(db, out, now)
+        if restored:
+            attach_meta(out, restored)
+        meta = build(db, out, now)
+        attach_meta(out, meta)
+    except Exception as err:
+        print('New businesses skipped:', err, flush=True)
+        return 1
+    finally:
+        db.close()
+    return 0
+
+
+def main(argv=None):
+    import argparse
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--data', type=Path, default=Path('data'))
+    parser.add_argument('--out', type=Path, default=Path('public'))
+    args = parser.parse_args(argv)
+    try:
+        return run(args.data, args.out)
+    except Exception as err:
+        print('New businesses skipped:', err, flush=True)
+        return 1
+
+
+if __name__ == '__main__':
+    raise SystemExit(main())

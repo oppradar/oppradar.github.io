@@ -587,6 +587,15 @@ class Workflow(unittest.TestCase):
         self.assertEqual((lead['tools'],lead['budget_usd'],lead['marketplace'],lead['badges'][0]),(['n8n'],508,False,'Direct request'))
         import xml.etree.ElementTree as ET
         self.assertEqual(len(ET.parse(site/'feed.xml').getroot().findall('{http://www.w3.org/2005/Atom}entry')),len(items))
+
+    def test_site_feed_is_written_when_signals_raises(self):
+        radar.ingest(self.db,[row('Need someone to build an n8n workflow. Budget £400')],None,NOW,CFG)
+        site=self.root/'site'
+        with patch('signals.build', side_effect=RuntimeError('signals down')):
+            radar.report(self.db,self.root,CFG,NOW,site=site)
+        feed=json.loads((site/'feed.json').read_text())
+        self.assertGreaterEqual(feed['meta']['count'],1)
+        self.assertNotIn('signals', feed['meta'])
     def test_high_ticket_and_small_budgets(self):
         p=score('Looking to hire someone to build a booking website for our clinic. Budget $1,500')
         self.assertTrue(p['high_ticket'])

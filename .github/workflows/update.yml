@@ -64,14 +64,19 @@ jobs:
           RADAR_REDDIT_CLIENT_ID: ${{ secrets.RADAR_REDDIT_CLIENT_ID }}
           RADAR_REDDIT_CLIENT_SECRET: ${{ secrets.RADAR_REDDIT_CLIENT_SECRET }}
           RADAR_REDDIT_USER_AGENT: ${{ vars.RADAR_REDDIT_USER_AGENT }}
-          # New businesses from official open data (signals.py): UK food register, San Francisco, LA, Chicago.
-          RADAR_NEW_BUSINESSES: '1'
         run: |
           python3 timing.py mark collector_start
           status=0
           python3 -u radar.py site --data data --out public || status=$?
           python3 timing.py mark collector_end
           exit $status
+
+      # Official new-business records. A timeout or a bad source still publishes the lead site.
+      # This step is before the Pages upload so a successful signals.json is in the artifact.
+      - name: New businesses
+        continue-on-error: true
+        timeout-minutes: 3
+        run: python3 -u signals.py --data data --out public
 
       # Static key: the binary and the model download only happen on a cache miss.
       - uses: actions/cache@v4
