@@ -64,8 +64,14 @@ def jobs(cfg,now):
                     params['tags'] = s['tags']
                 endpoint = 'https://hn.algolia.com/api/v1/search_by_date?' + url.urlencode(params)
             elif kind == 'freelancer':
-                endpoint = 'https://www.freelancer.com/api/projects/0.1/projects/active/?' + url.urlencode(dict(
-                    query=phrase,limit=100,full_description='true',owner_info='true'))
+                params=dict(query=phrase,limit=100,full_description='true',owner_info='true')
+                page=re.fullmatch(r'page ([1-5])',phrase)
+                if page:
+                    # A keyword-free sweep (for example, every fixed-price project of $1,000 or more
+                    # from the six markets), newest first, one page of 100 per entry.
+                    params.update(query='',offset=(int(page[1])-1)*100)
+                params.update(s.get('params',{}))
+                endpoint = 'https://www.freelancer.com/api/projects/0.1/projects/active/?' + url.urlencode(params,doseq=True)
             elif kind == 'pph':
                 # Public listing pages only (robots.txt allows these paths and ?page=).
                 if not re.fullmatch(r'[a-z-]+(?:\?page=[2-5])?',phrase):

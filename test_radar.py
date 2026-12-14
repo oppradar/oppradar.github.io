@@ -160,6 +160,16 @@ class Readers(unittest.TestCase):
         self.assertIn('Budget: $250 - $750 USD. Client location: Austin, United States.',rows[0]['text'])
         p=rank.assess(rank.normal(rows[0],dict(src,buyer_board=True)),NOW,CFG)
         self.assertEqual((p['countries'],p['local'],p['amount_mentions'][0]),(['US'],True,'$250 - $750'))
+    def test_freelancer_high_budget_sweep(self):
+        s=next(x for x in CFG['sources'] if x['kind']=='freelancer' and x.get('params'))
+        urls=[u for n,src,u in sources.jobs(dict(CFG,sources=[s]),NOW)]
+        self.assertEqual(len(urls),2)
+        self.assertIn('min_price=1000',urls[0])
+        self.assertIn('project_types%5B%5D=fixed',urls[0])
+        self.assertIn('countries%5B%5D=nz',urls[0])
+        self.assertIn('query=&',urls[0])
+        self.assertIn('offset=100',urls[1])
+        self.assertTrue(all(u.startswith('https://www.freelancer.com/api/') for u in urls))
     def test_peopleperhour_page(self):
         def job(i,country,state='open',posted='2026-12-13 18:30:00'):
             return {str(i):dict(attributes=dict(proj_id=i,title=f'Website for my bakery {i}',proj_desc='Need a simple website with an order form.',
