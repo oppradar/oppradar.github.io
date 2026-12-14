@@ -197,7 +197,8 @@ def pph_time(raw):
 def pph_jobs(data,allowed):
     start=data.find(PPH_STATE)
     if start<0:
-        raise ValueError('PeoplePerHour page without listing data')
+        title=re.search(rb'<title[^>]*>([^<]{0,80})',data)
+        raise ValueError('PeoplePerHour page without listing data ('+(title[1].decode('utf-8','replace').strip() if title else str(len(data))+' bytes')+')')
     state,_=json.JSONDecoder().raw_decode(data[start+len(PPH_STATE):].decode('utf-8','replace'))
     for item in (state.get('entities') or {}).get('projects',{}).values():
         a=item.get('attributes') or {}
