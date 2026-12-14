@@ -214,7 +214,11 @@ def ranked(db,cfg,now):
     records.sort(key=lambda a:(a[0]['stage']=='new',LANES.index(a[0]['lane']),-a[0]['score'],a[0]['age_hours']))
     seen=set()
     out=[]
+    official={(p['title'].casefold(),p['deadline'][:10]) for p,_ in records
+              if p['source']=='Contracts Finder' and p.get('deadline')}
     for item,fp in records:
+        if item['source']=='FreeTender' and (item['title'].casefold(),item['deadline'][:10]) in official:
+            continue
         if fp in seen: continue
         seen.add(fp)
         if item['stage'] in ('new','shortlisted'):

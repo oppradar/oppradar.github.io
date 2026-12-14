@@ -63,7 +63,7 @@ def jobs(cfg,now):
                 endpoint = 'https://hn.algolia.com/api/v1/search_by_date?' + url.urlencode(params)
             elif kind == 'freelancer':
                 endpoint = 'https://www.freelancer.com/api/projects/0.1/projects/active/?' + url.urlencode(dict(
-                    query=phrase,limit=50,full_description='true',owner_info='true'))
+                    query=phrase,limit=100,full_description='true',owner_info='true'))
             elif kind == 'reddit':
                 base = 'https://oauth.reddit.com/r/'+url.quote(s['subreddits'],safe='+')
                 endpoint = (base+'/search?'+url.urlencode(dict(q=phrase,restrict_sr=1,sort='new',t='week',limit=100,raw_json=1))
@@ -140,6 +140,40 @@ def rss(data):
         yield dict(title=first('title'),text=first('encoded','content','description','summary'),
                    published=first('pubDate','published','date','updated'),url=link or first('guid'))
 
+# Only explicit build projects in the six supported markets. FreeTender's public
+# JSON Feed carries date-only issue dates and ISO timestamps for closing times.
+MARKETS={'GB':'United Kingdom','US':'United States','CA':'Canada','AU':'Australia','NZ':'New Zealand','IE':'Ireland'}
+DIGITAL_PROJECT=re.compile(r'\b(?:web ?sites?|web design|web development|web portals?|crm|chatbots?|voice assistants?|(?:accounts payable|business process|workflow|invoice|document) automation|customer relationship management|ai (?:solution|chat|agent|assistant)s?|llms?)\b',re.I)
+
+def free_tenders(obj):
+    # Prefer the earliest issue date and closing time for syndicated notices.
+    seen=set()
+    for item in sorted(obj['items'],key=lambda i:i.get('date_published') or ''):
+        t=item.get('_tender') or {}
+        market=MARKETS.get(t.get('country'))
+        link=item.get('url') or ''
+        if not market or not re.fullmatch(r'https://freetender\.net/tender/[\w-]+',link):
+            continue
+        title=re.sub(r'^Ireland – World wide web \(www\) site design services – ','',item.get('title') or '',flags=re.I)
+        if not DIGITAL_PROJECT.search(title) or re.search(r'\b(?:licen[cs]es?|renewal|staffing|vacancy|training courses|award notice)\b',title,re.I):
+            continue
+        if t.get('notice_type') not in ('rfp','rfq','itb','tender') or not t.get('closing_date') or not t.get('buyer'):
+            continue
+        amount,code=t.get('value'),t.get('currency')
+        sign={'GBP':'£','USD':'$','EUR':'€','CAD':'$','AUD':'$','NZD':'$'}.get(code)
+        if amount and (not sign or not isinstance(amount,(int,float)) or amount>1_000_000):
+            continue  # exclude enterprise framework contracts
+        budget=sign+format(amount,',.0f') if amount and amount>0 else ''
+        day=item.get('date_published') or ''
+        if re.fullmatch(r'\d{4}-\d\d-\d\d',day):
+            day+='T00:00:00Z'
+        key=(title.casefold(),t['buyer'],t['closing_date'][:10])
+        if key in seen: continue
+        seen.add(key)
+        yield dict(title=title,text='Tender from '+t['buyer']+' in '+market+'. See the notice for eligibility and submission details.',
+                   url=link,published=day,deadline=t['closing_date'],client_budget=budget,currency=code,client_market=market)
+
+
 def parse(s,data):
     kind=s['kind']
     if kind=='rss':
@@ -149,7 +183,9 @@ def parse(s,data):
             yield row
         return
     obj=json.loads(data)
-    if kind=='tenders':
+    if kind=='freetender':
+        yield from free_tenders(obj)
+    elif kind=='tenders':
         seen=set()
         for release in sorted(obj['releases'],key=lambda r:r.get('date',''),reverse=True):
             t=release.get('tender') or {}

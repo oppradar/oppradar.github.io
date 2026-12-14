@@ -15,6 +15,7 @@ on:
 
 permissions:
   contents: read
+  actions: read
   pages: write
   id-token: write
 
@@ -56,6 +57,19 @@ jobs:
       - uses: actions/upload-pages-artifact@v3
         with:
           path: public
+
+      # An upload can finish before the Pages service sees the artifact.
+      - name: Wait for the Pages artifact to become visible
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for delay in 5 5 10 20; do
+            sleep "$delay"
+            if gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts" \
+              --jq '.artifacts[] | select(.name == "github-pages" and .expired == false) | .id' | grep -q '[0-9]'; then
+              break
+            fi
+          done
 
       - id: deploy
         uses: actions/deploy-pages@v4

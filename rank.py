@@ -10,13 +10,15 @@ SKILLS={
     'CRM & sales':r'customer relationship management|crm|hubspot|salesforce|gohighlevel|go ?high ?level|ghl|pipedrive|zoho|close\.io|follow.up (?:emails?|sequences?|automation)|lead (?:nurtur\w*|routing|follow.up)|booking (?:system|automation|bot)|appointment (?:booking|scheduling) (?:system|automation|bot)|email (?:sequences?|automation)|outreach automation|calendly',
     'AI agents & integrations':r'ai agents?|agentic|llms?|gpt\S*|openai|chatgpt|claude|anthropic|gemini|langchain|langgraph|llamaindex|crewai|rag|retrieval.augmented|knowledge base|vector (?:database|db|store)s?|embeddings?|fine.tun\w*|mcp|custom gpts?|ai (?:integration|automation|workflow|tool|solution|app|feature|system|model|development)s?|generative ai|gen ?ai',
     'Lead gen & scraping':r'scrap\w+|crawl\w+|lead (?:scrap\w*|discovery|enrichment|generation (?:tool|system|automation|bot))|enrich\w*|apollo\.io|clay\.com|phantombuster|linkedin automation|prospect\w* automation',
-    'Websites':r'web portals?|web ?sites?|landing pages?|web ?designers?|web design|web developers?|wordpress|shopify|squarespace|wix|webflow|woocommerce|online booking|booking page|online store|ecommerce site',
+    'Websites':r'web portals?|web ?sites?|landing pages?|web ?designers?|web design|web developers?|web development|web apps?|website designers?|wordpress|shopify|squarespace|wix|webflow|woocommerce|online booking|booking page|online store|ecommerce site|elementor|kajabi|bigcommerce',
     'Documents & data':r'(?:pdf|invoice|receipt|document|contract|form)s? (?:extract\w*|pars\w*|processing|automation|reader)|ocr|data extraction|report(?:ing)? automation|automated reports?|dashboard automation|spreadsheet automation|google sheets? automation'
 }
 MANUAL=r'\b(?:data entry|retyp\w*|copy[ -]paste|virtual assistant|cold call\w*|telemarket\w*|appointment setters?|sales reps?|setters?|ugc|voice ?over|voice actors?|video edit\w*|logo|graphic design\w*|ai training|conversation partner|annotat\w+|data labell?ing|promo video|video (?:production|creation)|animation)\b'
 HARDWARE=r'\b(?:plc|scada|arduino|microcontroller\w*|cnc|firmware|pcb|embedded (?:systems?|code|hardware|devices?)|electrical engineering|robotics?|3d print\w*|led (?:lights?|strips?|display|matrix|crown)|raspberry pi)\b'
 # Small businesses asking for recommendations are leads too, even without a budget.
 ASK=r"\b(?:anyone (?:got|know) (?:a|an) (?:good |local )?(?:web developer|web designer|automation specialist|agency|freelancer) (?:they.d |they |you.d |you )?recommend|(?:can|could) (?:anyone|someone|you) recommend|any (?:recommendations?|suggestions?) for|does anyone know (?:a|an|of|any)|who do (?:you|y.all) (?:use|recommend) for|recommend (?:a|an|me|someone|any) (?:good |decent |reliable |local )?(?:web|website|developer|designer|agency|ai|automation|crm|receptionist|answering|chatbot|freelancer)|(?<!do )(?<!should )(?:i|we|i'm|we're|i am|we are|i've been|we've been) (?:really |urgently |currently )?(?:need|want|looking for|am looking for|are looking for|been looking for) (?:a|an|someone to build (?:a|an|my|our)|someone to (?:make|design|set up|setup|build)) (?:new |simple |basic |professional |human |local |freelance |experienced )?(?:website|web designer|web developer|ai receptionist|virtual receptionist|answering service|chatbot|booking system|crm)|how (?:do|can|should) (?:i|we) automate|is there (?:a|an) (?:tool|app|way|service) to automate)\b"
+# Clear commissions can be older than 48h and already have replies.
+COMMISSION=re.compile(r"\b(?:anyone (?:know|recommend) (?:of )?(?:an? |any )?(?:good |freelance )?(?:web ?site|web|wordpress|shopify|automation) (?:designers?|developers?|experts?|specialists?)|(?:looking for|need) someone to (?:revamp|redesign|build|fix|migrate|rebuild|automate) (?:my|our) (?:[\w-]+ ){0,4}(?:site|website|store|shop|workflow|crm|booking system)|(?:i|we)(?:'ll| will) be looking for [^.!?]{0,50}(?:web ?site|web) (?:designer|developer))\b")
 PROMO=r"(?:[\"“](?:we|i) (?:need|want)|\b(?:we help|i help (?:small )?business\w*|book a (?:free )?(?:call|consultation|demo)|free (?:audit|consultation|quote|trial|guide)|dm (?:me|us)|link in (?:bio|comments)|we (?:build|design|create|speciali[sz]e in|offer)|our (?:agency|services)|here's why|here is why|why (?:every|your) business)\b)"
 LOCALBIZ=r'\b(?:plumb\w*|electrician\w*|hvac|roof\w*|landscap\w*|lawn care|cleaning (?:business|company|service)|cleaners|salon|barber\w*|dentist\w*|dental|clinic|chiropract\w*|physio\w*|restaurant|caf[eé]|bakery|gym|fitness studio|personal trainer|realtors?|real estate agen\w*|law firm|attorney|solicitors?|accountants?|bookkeep\w*|contractors?|(?<!website )(?<!site )(?<!web )builders?|painters?|handyman|locksmith|mechanic|auto repair|body shop|pest control|daycare|nursery|vets?|veterinar\w*|florist|photographer|tutor\w*|med ?spa|spa|car wash|moving company|removals|pool (?:service|cleaning)|tattoo|yoga studio|church|non-?profit|charity|small business|my (?:business|shop|store|company|practice)|our (?:business|shop|store|company|practice)|family business|local business|trades?(?:man|person|people)?)\b'
 # English-speaking markets only: US, UK, Canada, Australia, New Zealand, Ireland.
@@ -85,6 +87,12 @@ SOCIAL_OFFER=re.compile(r'\b(?:you need|need a website\?|why (?:do |does )?(?:yo
 PROJECT=re.compile(r'\b(?:hire|build|implement|looking for|set ?up|fix|launch|redesign|one.off|scope|consultant|contractor|project|freelanc\w*|recommend|workflow|process automation|need (?:a|an|to|some|help)|my (?:business|company)|our (?:company|business)|fixed.price)\b')
 
 def relevant(head,words,kind):
+    if re.search(r'\b(?:flyer distribution|hand out flyers|rod feeder|wig.care machine|ai trainers?|youtube editing|faceless youtube|business partner wanted|(?:cto|coo|chief technology officer) (?:for|wanted|needed)|engineer for growing team|free (?:open.source )?(?:workflow|template|tutorial)|tor browser|ai mentor for)\b',head):
+        return False
+    if re.search(r'\b(?:buy|purchase|rent) (?:a |an )?(?:team )?(?:seat|account) for\b',words):
+        return False
+    if kind in ('bluesky','mastodon') and re.search(r'\b(?:new client request|looking for a sponsor|clients asked for|i saw your post|looking for job leads|we.re hiring for|our open roles)\b',words):
+        return False
     if re.search(r'\b(?:\d+\s+(?:fake |bad |positive |negative |one.star |five.star |[15].star )?(?:google |trustpilot |yelp )?reviews? (?:needed|wanted|required)|review bomb\w*|fake (?:google |trustpilot )?reviews? (?:needed|wanted|required))\b',head):
         return False
     if REVIEW_ACTION.search(words) and (REVIEW_FARM.search(words) or re.search(r'\b\d+\s+(?:google|trustpilot|yelp)\s+reviews?',words)):
@@ -104,7 +112,7 @@ def relevant(head,words,kind):
             return False
         if kind in ('bluesky','mastodon','reddit') and (len(words)<38 or SOCIAL_OFFER.search(words)):
             return False
-        if not PROJECT.search(words) and not re.search(ASK,words) and not re.search(r'\b(?:paid|budget|wanted|needed|hiring)\b',words):
+        if not COMMISSION.search(words) and not PROJECT.search(words) and not re.search(ASK,words) and not re.search(r'\b(?:paid|budget|wanted|needed|hiring)\b',words):
             return False
     return True
 
@@ -148,9 +156,11 @@ def assess(post,now,cfg):
             return None  # a truncated legacy row cannot establish the buyer's market
     if post['kind']=='tenders':
         where=['UK']
+    if post['kind']=='freetender':
+        where=[MARKET_CODES[post['client_market']]]
     if not where and re.search(FOREIGN,words):
         return None
-    asking=bool(re.search(ASK,words))
+    asking=bool(re.search(ASK,words) or COMMISSION.search(words))
     if post['kind'] in ('bluesky','mastodon','reddit') and (re.search(PROMO,words) or len(re.findall(r'#\w',words))>=3):
         return None  # marketing posts by sellers
     gh=post['kind']=='github'
@@ -174,7 +184,7 @@ def assess(post,now,cfg):
         amounts=[m.group().strip() for m in MONEY.finditer(market_budget)][:1]
         code=re.search(r'\b(USD|GBP|CAD|AUD|NZD|EUR)\b',market_budget)
         if code: currency=code[1]
-    if post['kind']=='tenders': amounts=[post['client_budget']] if post.get('client_budget') else []
+    if post['kind'] in ('tenders','freetender'): amounts=[post['client_budget']] if post.get('client_budget') else []
     paid=bool(amounts or re.search(PAID,t))
     urgent=bool(re.search(URGENT,t))
     if not (skills or gh):
@@ -238,6 +248,8 @@ def assess(post,now,cfg):
     # A high reply count affects ordering, but should not erase a clear buyer request.
     direct_ask=asking and post['kind'] in ('bluesky','mastodon','reddit') and re.search(
         r"\b(?:recommend|reach out|please contact|any leads|referrals?|portfolio|send (?:me|us)|to hire)\b",words)
+    if post['kind'] in ('bluesky','mastodon','reddit') and COMMISSION.search(words):
+        direct_ask=True
     if score<cfg['min_score'] and not (post['board'] or gh or direct_ask):
         return None
     if post['kind'] in ('bluesky','mastodon') and body.startswith(title):
@@ -255,6 +267,14 @@ def assess(post,now,cfg):
 def fingerprint(post):
     # Do not collapse unrelated short titles or different comments with similar headings.
     text=' '.join((post['text'] or post['title']).casefold().split())
+    if post.get('kind')=='freetender':
+        # Some notices are syndicated twice. Keep the original publication.
+        return ('tender',post['title'].casefold(),text,post['deadline'][:10])
+    if post.get('kind')=='freelancer':
+        # Reposts can change price or bid count without changing the brief.
+        brief=text.split('budget:')[0].strip()
+        if len(brief)>=160:
+            text=brief+' '+text.rpartition('client location:')[-1]
     if len(text)<85:
         return post['id']
     return hashlib.sha256(text.encode()).hexdigest()

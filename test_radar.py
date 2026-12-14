@@ -207,6 +207,35 @@ class Workflow(unittest.TestCase):
             self.assertIn('Websites',item['skills'])
             self.assertIn('busy thread',item['checks'])
         self.assertIsNone(rank.assess(rank.normal(row("Need a website? We build fast websites for businesses. Book a free call."),src),NOW,CFG))
+    def test_commissions_and_false_matches(self):
+        src=dict(kind='bluesky',name='Bluesky')
+        for msg in ('Anyone know of a web designer who has time to work on two non-profit sites?',
+                    'Looking for someone to revamp my very old Squarespace site for the choir.'):
+            self.assertIsNotNone(rank.assess(rank.normal(dict(row(msg,age=130),replies=16),src),NOW,CFG))
+        for msg in ('New client request: need a web designer for my company, budget $900',
+                    'I am looking for a sponsor to move our WordPress site for $400.'):
+            self.assertIsNone(rank.assess(rank.normal(row(msg),src),NOW,CFG))
+        for title in ('Event entrance flyer distribution','Free open-source workflow for invoice automation','AI Trainers for English Safety Evaluation'):
+            self.assertIsNone(rank.assess(rank.normal(dict(row(),title=title),dict(src,kind='forum',buyer_board=True)),NOW,CFG))
+
+    def test_syndicated_tenders(self):
+        src=dict(name='FreeTender',kind='freetender',buyer_board=True)
+        meta=dict(buyer='Town Council',country='IE',notice_type='tender',closing_date=sources.iso(NOW+180),value=9000,currency='EUR')
+        entry=dict(url='https://freetender.net/tender/site-1',title='New website and booking system',date_published='2026-12-10',_tender=meta)
+        copies=[dict(entry,url='https://freetender.net/tender/site-2',date_published='2026-12-13'),entry]
+        notices=list(sources.parse(src,json.dumps(dict(items=copies))))
+        self.assertEqual(len(notices),1)
+        post=rank.normal(notices[0],src)
+        item=rank.assess(post,NOW,CFG)
+        self.assertEqual((item['countries'],item['amount_mentions'],item['published']),(['Ireland'],['€9,000'],'2026-12-10T00:00:00Z'))
+        self.assertIsNone(rank.assess(post,NOW+200,CFG))
+        for edit in (dict(country='FR'),dict(notice_type='grant'),dict(closing_date=None),dict(value=20000000)):
+            self.assertFalse(list(sources.free_tenders(dict(items=[dict(entry,_tender=dict(meta,**edit))]))))
+        for edit in (dict(url='https://example.com/'),dict(title='Office equipment supply')):
+            self.assertFalse(list(sources.free_tenders(dict(items=[dict(entry,**edit)]))))
+    def test_unique_feed_names(self):
+        names=[name for name,_,_ in sources.jobs(CFG,NOW)]
+        self.assertEqual(len(set(names)),len(names))
     def test_tender_scope_and_expiry(self):
         src=dict(kind='tenders',name='Contracts Finder',buyer_board=True)
         t=dict(id='1',status='active',title='Customer relationship management platform',
