@@ -205,6 +205,11 @@ class FailOpen(unittest.TestCase):
             self.assertNotIn("<script>alert", (out / "index.html").read_text(encoding="utf8"))
             self.assertIn("const data=", before)
 
+    def test_a_full_cache_does_not_start_the_model(self):
+        cache = {"a": {"v": summaries.PROMPT_VER, "summary": "They want a website built for the shop.", "reason": ""}}
+        _cache, stats, rows = summaries.summarise_with_model([lead()], cache, "/no/such/llama-server", "/no/such/model.gguf", 8099, 40)
+        self.assertEqual((stats["cached"], stats["new"], rows), (1, 0, []))
+
     def test_a_cached_summary_is_still_applied_when_the_model_is_missing(self):
         with tempfile.TemporaryDirectory() as tmp:
             data, out, _feed = self.page(tmp, [{"id": "a", "title": TITLE, "excerpt": POST}])

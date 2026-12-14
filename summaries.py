@@ -366,6 +366,10 @@ def _skipped(cache, server_seconds=None):
 
 def summarise_with_model(leads, cache, binary, model, port, max_new):
     """Start llama.cpp, fill the cache, and always stop the server."""
+    # A quiet 15-minute run usually has nothing new. Do not load the model then.
+    if not [lead for lead in leads if not cached(cache.get(lead["id"]))][:max_new]:
+        print("Summaries: nothing new to write", flush=True)
+        return _skipped(cache)
     if not server_ready(binary, model):
         print("Summaries skipped: llama.cpp binary or model file is missing", flush=True)
         return _skipped(cache)
