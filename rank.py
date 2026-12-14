@@ -53,6 +53,18 @@ PROJECTS_TITLE=re.compile(r'\b(?:developers?|engineers?|programmers?) for (?:[\w
 ROLE_EVIDENCE=re.compile(r"\b(?:our (?:team|clients|agency|company|customers)|we are (?:looking|seeking|hiring)|we.re (?:looking|seeking|hiring)|(?:looking|seeking) for an? (?:experienced|senior|strong)|\d\+? years|(?:key )?responsibilities|you will (?:own|manage|work)|(?:agency|studio|reseller|consultancy) (?:is )?(?:looking|seeking|hiring))\b")
 ONE_OFF=re.compile(r'\b(?:one.off|one.time|single project|fixed.price|one project)\b')
 STAFFING_WORDS=re.compile(r'\b(?:join our (?:growing )?team|collaborate with our (?:\w+ )?team|upcoming (?:[\w&+-]+ ){0,3}projects|ongoing (?:work|projects|basis|engagement)|on an ongoing basis|(?:some of )?our clients (?:run|use|have|are)|white.?label)\b')
+# Public tenders: a new build or design is a lead; maintenance, support, hosting, licences and frameworks or panels are not.
+TENDER_FRAMEWORK=re.compile(r'\bframework\b|\bpanel (?:of|agreement|arrangement)|\b(?:supplier|provider|consultant|approved|preferred) panel\b|dynamic purchasing|\bdps\b|further competition|call.?off|approved (?:supplier|provider)s?|preferred suppliers?')
+TENDER_SUPPORT=re.compile(r'\b(?:maintenance|maintain\w*|support|hosting|managed service|helpdesk|help desk|service desk|licen[cs]es?|renewal|upkeep|retainer)\b')
+TENDER_BUILD=re.compile(r'\b(?:design|develop\w*|build|built|creat\w*|implement\w*|redesign\w*|migrat\w*|new|replacement|launch\w*)\b')
+def tender_out_of_scope(head,body):
+    """True for framework or panel notices, and notices whose main scope is only maintenance, support or hosting."""
+    start=body.casefold()[:600]
+    if TENDER_FRAMEWORK.search(head) or TENDER_FRAMEWORK.search(start):
+        return True
+    if TENDER_BUILD.search(head):
+        return False
+    return bool(TENDER_SUPPORT.search(head) or (TENDER_SUPPORT.search(start[:400]) and re.search(r'\b(?:existing|current)\b',start[:400])))
 # Marketing headlines are junk unless they also name something to build or automate.
 MARKETING_HEAD=re.compile(r'\bmarketing\b')
 MARKETING_BUILD=re.compile(r'\b(?:automation|platform|intelligence|dashboard|software|tools?|crm|integration|workflow|build|develop\w*)\b')
@@ -147,6 +159,12 @@ BUILD_SCOPE=re.compile(r'\b(?:'+SKILLS['Websites']+'|'+SKILLS['Online stores']+r
 BUILD_ACTION=re.compile(r'\b(?:build|design|develop|create|improve|migrate|fix|upgrade|redesign|implement|launch|maintain|set up|need|want)\w*\b[^.!?]{0,45}\b(?:website|web app|online store|shopify store|landing page|e-?commerce site|web portal|automated workflow|crm system)\b')
 MEDIA_TASK=re.compile(r'\b(?:photography|photoshoot|photo shoot|stock photos|videos?|videography|podcasts?|illustration|animation|editing|copywriting|content creation|voiceover|(?:generate|provide|deliver) (?:\w+ ){0,4}leads)\b')
 
+# Employment ads, not client projects. Any strong sign, or two weak ones.
+JOB_AD_STRONG=re.compile(r'#\s?(?:remote ?jobs?|[a-z]*jobs?|hiring|nowhiring|jobsearch|careers?)\b|\bdirect apply\b|\bremote contract with\b|\bhiring now!?\s*\|')
+JOB_AD_WEAK=re.compile(r'\bapply (?:now|here|below|via|through)\b|\b\d\+? years (?:of )?(?:experience )?(?:in|with)\b|\bbringing \d\+? years\b|\bper hour\b|\b\d+ ?(?:usd|gbp|eur)/hr\b')
+def job_ad(words):
+    return bool(JOB_AD_STRONG.search(words)) or len(set(m.group() for m in JOB_AD_WEAK.finditer(words)))>=2
+
 def relevant(head,words,kind):
     if re.search(r'\b(?:flyer distribution|hand out flyers|(?:industrial|rod|mill|mechanical) feeder|(?:automated|automatic) (?:[\w-]+ ){0,3}machine(?! learning)|ai trainers?|youtube editing|faceless youtube|business partner wanted|(?:cto|coo|chief technology officer) (?:for|wanted|needed)|(?:engineer|developer) (?:for|to join) (?:our |a )?growing team|free (?:open.source )?(?:workflow|template|tutorial)|tor browser|ai mentor for)\b',head):
         return False
@@ -179,6 +197,8 @@ def relevant(head,words,kind):
     if re.search(r'\b(?:translator|manual photoshop|resell(?:er|ing)|photoshop edit|manual retouching)\b',words[:200]) and not TECH_TASK.search(head):
         return False
     if kind in ('bluesky','mastodon','reddit','rss','forum','hn'):
+        if job_ad(words):
+            return False
         if re.search(r'\b(?:new job opening|open roles?|open positions?|apply now|apply here|apply today|careers? at|job vacancy|we.re recruiting|join our team|job opportunity|job alert|full.time remote|available for (?:a |your )?project|open to freelance|promoting my|my hourly rate|job application|seeking work)\b',words[:300]):
             return False
         if re.search(r'\b(?:pay discussed during screening|datasets? for (?:ai|llm) training|hiring (?:ai |llm )?(?:raters?|evaluators?|trainers?)|ai trainer|llm (?:evaluation|training) (?:role|job|remote)|data annotation job)\b',words):
@@ -260,6 +280,8 @@ def assess(post,now,cfg):
         return None  # agencies staffing their own client work
     if NOT_BUILD.search(head):
         return None
+    if post['kind'] in TENDER_KINDS and tender_out_of_scope(head,body):
+        return None  # maintenance, support, hosting, framework and panel notices
     if post['kind'] not in TENDER_KINDS and not ONE_OFF.search(words) and (PROJECTS_TITLE.search(head) or (ROLE_TITLE.search(head) and ROLE_EVIDENCE.search(words[:700])) or STAFFING_WORDS.search(words[:600])):
         return None  # staffing, agency-for-client and role posts, not one-off builds
     if post['kind'] in ('freelancer','pph') and (NOT_PROJECT.search(head) or (MARKETING_HEAD.search(head) and not MARKETING_BUILD.search(head)) or AGENCY_ROLE.search(words[:300])):
@@ -305,7 +327,7 @@ def assess(post,now,cfg):
         nonlocal score
         score+=n
         why.append(reason)
-    local=bool(re.search(LOCALBIZ,words))
+    local=bool(re.search(LOCALBIZ,words)) and post['kind'] not in TENDER_KINDS  # a public body is not a small business
     if asking: add(8,'asking for recommendations' if re.search('recommend|suggestion|who do',words) else 'client request')
     if local: add(6,'small business')
     if where: add(4,'English-speaking market named')

@@ -705,6 +705,50 @@ class Workflow(unittest.TestCase):
                 ('Automate invoices with Zapier','Connect my invoicing tool to my accounting software with Zapier so invoices sync automatically. One project, fixed price.')]):
             r=dict(row(body,link='https://www.freelancer.com/projects/g%d'%i),title=title,client_market='United States',client_budget='Budget: $250 - $750 USD')
             self.assertIsNotNone(rank.assess(rank.normal(r,src),NOW,CFG),title)
+    def test_tender_scope(self):
+        def tender(title,text,kind='freetender',market='Ireland'):
+            src=dict(name='FreeTender',kind=kind,buyer_board=True)
+            r=dict(url='https://freetender.net/tender/'+str(abs(hash(title))),title=title,text=text,published=sources.iso(NOW-3*3600),
+                   deadline=sources.iso(NOW+20*86400),client_market=market,client_budget='€100,000',currency='EUR')
+            return rank.assess(rank.normal(r,src),NOW,CFG)
+        # A new build with maintenance bundled in stays.
+        self.assertIsNotNone(tender('Request for Tenders for the provision of Design, Development, Implementation, Maintenance and Support of a Website and Content Management System',
+            'The Agri-Food Regulator requires a suitably qualified website development supplier to design and develop a new website for the organisation.'))
+        self.assertIsNotNone(tender('Lowestoft Town Hall Website Design and Development','The council needs a new website built and hosted.',market='United Kingdom'))
+        # Maintenance only, support only, and framework or panel only are dropped.
+        self.assertIsNone(tender('Provision of Website Maintenance and Hosting Services','The council needs a supplier to maintain and host its existing website.'))
+        self.assertIsNone(tender('Support Services for the Council Website and CRM','Ongoing technical support and helpdesk cover for the existing website and CRM system.'))
+        self.assertIsNone(tender('Framework Agreement for Web Design and Development Services','Establishment of a multi-supplier framework for website design and development.'))
+        self.assertIsNone(tender('Digital Services Panel: websites and apps','A panel of approved suppliers for website and app development.'))
+        self.assertIsNone(tender('CA18812 - Customer Relationship Management Platform (CRM)','This further competition is being carried out to appoint a supplier to design, implement and support a Customer Relationship Management Platform (CRM).',kind='tenders',market='United Kingdom'))
+    def test_tenders_are_not_lifted_by_the_mix(self):
+        board=(radar.ROOT/'assets'/'board.js').read_text(encoding='utf8')
+        mix=board.split('Keep the timeline moving')[1].split('High-ticket leads')[0]
+        self.assertIn('findIndex(p=>!p.deadline&&!seen.has(p.source))',mix)  # rotation skips tenders
+        self.assertIn('findIndex(p=>!p.deadline&&p.source!==items[0].source',mix)
+        self.assertIn("&&!items[0].deadline){",mix)  # and so does the same-day category swap
+    def test_tenders_are_not_small_business(self):
+        src=dict(name='FreeTender',kind='freetender',buyer_board=True)
+        r=dict(url='https://freetender.net/tender/gym',title='New website for the Leisure Centre gym and cafe',text='The council needs a new website for its leisure centre gym, cafe and salon bookings.',
+               published=sources.iso(NOW-3*3600),deadline=sources.iso(NOW+20*86400),client_market='United Kingdom',client_budget='£20,000',currency='GBP')
+        lead=rank.assess(rank.normal(r,src),NOW,CFG)
+        self.assertIsNotNone(lead)
+        self.assertFalse(lead['local'])
+        self.assertNotIn('small business',lead['signals'])
+        feed=publish.public([lead],CFG)[0]
+        self.assertNotIn('Small business',feed['badges'])
+        self.assertIn('Public tender',feed['badges'])
+    def test_job_ads_on_social_blocked(self):
+        src=dict(name='Mastodon',kind='mastodon',buyer_board=False)
+        def social(text,n):
+            r=dict(url='https://mastodon.social/@a/'+n,title=text,text=text,published=sources.iso(NOW-3600))
+            return rank.assess(rank.normal(r,src),NOW,CFG)
+        ad='📌 Hiring Now! | Investment Banking Analyst 100 USD/hr. Remote contract with Turing ✅ Evaluating LLMs on M&A, LBO, and accretion/dilution analysis ✅ Building rubrics for DCF, precedent transactions and comps ✅ Bringing 2+ years in investment banking and strong financial modeling How do you keep valuation work consistent across a deal team? Direct apply link in the first reply 👇 # RemoteJobs # InvestmentBanking # FinanceJobs # Hiring'
+        self.assertIsNone(social(ad,'1'))
+        self.assertIsNone(social('Hiring now! Automation Engineer, remote contract, $90/hr. Build n8n workflows for our clients. Apply here #hiring #remotejobs','2'))
+        # A client hiring for one project still passes.
+        self.assertIsNotNone(social('Hiring now: need a freelancer to build a Shopify store for my bakery in Leeds. One-off project, budget £1,500. Please reach out with your portfolio.','3'))
+        self.assertIsNotNone(social('We are hiring someone to build an AI receptionist for our dental practice. Budget $2,000, fixed price. Recommend anyone?','4'))
     def test_one_off_projects_still_pass(self):
         for text in ('Need a new website for my plumbing business in Leeds. Budget £1,200, one-off project',
                      'Looking to hire someone to build a booking website for our clinic. Budget $1,500. Open to long-term collaboration if it goes well',

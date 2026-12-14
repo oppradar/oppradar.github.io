@@ -421,11 +421,12 @@ function sorted(items){
     // Bring distinct sources into the first screenful and keep every match.
     // Later pages resume the gentler rotation. Explicit sorts bypass this.
     if(out.length&&(out.length<15?out.length%3===1:out.length%4===1)&&seen.has(items[0].source)){
-      i=items.findIndex(p=>!seen.has(p.source));
-      if(i<0)i=items.findIndex(p=>p.source!==items[0].source&&p.source!==out.at(-1).source);
+      // Tenders are never pulled forward by this rotation: they rank like every other lead.
+      i=items.findIndex(p=>!p.deadline&&!seen.has(p.source));
+      if(i<0)i=items.findIndex(p=>!p.deadline&&p.source!==items[0].source&&p.source!==out.at(-1).source);
     }
     // When similar marketplace requests cluster, feature another service from the same day.
-    if(i===0&&out.length>=2&&state.lane!=='direct'){
+    if(i===0&&out.length>=2&&state.lane!=='direct'&&!items[0].deadline){
       const recent=out.slice(-2).map(p=>mainCategory(p)[0]);
       const top=items[0];
       if(recent.includes(mainCategory(top)[0])){
