@@ -4,9 +4,7 @@ on:
   schedule:
     - cron: "6,21,36,51 * * * *"   # every 15 minutes; GitHub may start scheduled runs late
   push:
-    # cursor/lead-summaries-6991 is a one-off so this branch can run the job
-    # without publishing. Remove it once that run has started.
-    branches: [main, cursor/lead-summaries-6991]
+    branches: [main]
     paths:
       - '*.py'
       - 'site.html'
