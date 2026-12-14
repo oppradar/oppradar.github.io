@@ -26,7 +26,7 @@ import rank
 ROOT = Path(__file__).resolve().parent
 
 # Qwen2.5-1.5B-Instruct Q4_K_M. Apache-2.0. Pinned llama.cpp build b13265.
-PROMPT_VER = "v2"
+PROMPT_VER = "v3"
 MAX_NEW = 40                  # new leads inferred per run
 PER_LEAD_TIMEOUT = 25         # seconds for one completion
 WALL_BUDGET = 200             # seconds of inference, then stop and keep the site
@@ -34,7 +34,7 @@ SERVER_START_TIMEOUT = 60
 SOURCE_CHARS = 1600
 MAX_WORDS = 24                # drop anything clearly over "about 20 words"
 MAX_CHARS = 140
-FALLBACK_CHARS = 140
+FALLBACK_CHARS = 90
 PORT = 8099
 
 SYSTEM = (
@@ -43,6 +43,12 @@ SYSTEM = (
     "Do not start with They, I, or We. Do not say want, need, or looking for. "
     "Do not answer the client. No marketing words. No emoji. "
     "One line, at most 16 words. Output the phrase only."
+)
+STRICT = (
+    "Reply with one noun phrase of at most 8 words. "
+    "The first word is the thing to build or fix. "
+    "Do not repeat the title. Use only words from the post. "
+    "No They, I, or We. Output the phrase only."
 )
 EXAMPLES = (
     ("Title: Looking to hire a consultant\n\nPost:\n"
@@ -153,6 +159,12 @@ def strip_opener(line):
         line or "",
         flags=re.I,
     ).strip()
+    line = re.sub(
+        r"(?i)^(?:experienced|skilled)\s+(?:(?:web|wordpress|ios|senior|a|an)\s+)?"
+        r"(?:developer|designer|engineer)s?\s+to\s+",
+        "",
+        line,
+    ).strip()
     line = re.sub(r"(?i)^help(?:ing)?(?:\s+with)?\s+", "", line).strip()
     line = re.sub(r"(?i)^(?:my|some)\s+", "", line).strip()
     if line[:1].isalpha() and line[:1].islower():
@@ -258,22 +270,70 @@ def _clip(text, words=MAX_WORDS, chars=MAX_CHARS):
     return text.strip()
 
 
-def tender_line(title, buyer=""):
-    """'Tender: <title>', or '<Buyer>: <title>' when a buyer name is supplied."""
-    text = re.sub(r"[\U0001F000-\U0001FAFF\u2600-\u27BF]", " ", title or "")
-    text = re.sub(r"\b[A-Z]{1,10}\d{2,}\b", " ", text)
-    text = re.sub(r"\b\d{2,}[A-Z]{1,10}\b", " ", text)
-    text = re.sub(r"^[A-Z]{2,5}\s*[-–—]\s*", "", text.strip())
-    text = re.sub(
-        r"(?i)\b(?:requests? for tenders?|invitations? to tender|tenders?|contracts?) for(?: the provision of)?(?: the)?\b",
-        " ",
-        text,
-    )
-    thing = re.sub(r"\s+", " ", text).strip(" \t-–—:|/")
-    if not thing:
+MONTHS = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split()
+DELIVERABLE = re.compile(
+    r"(?i)\b(?:websites?|sites?|apps?|applications?|stores?|shops?|shopify|wordpress|squarespace|"
+    r"woocommerce|elementor|crms?|workflows?|automations?|chatbots?|pages?|systems?|platforms?|"
+    r"integrations?|bots?|portals?|dashboards?|bookings?|forms?|n8n|airtable|hubspot|gohighlevel|"
+    r"migrations?|redesigns?|revamps?|storefronts?|ivrs?|landings?|designs?)\b"
+)
+CHATTER = re.compile(
+    r"(?i)\b(?:repost(?:ing|ed)?|as i now have|thank(?:s| you)|dm me|please help|"
+    r"anyone (?:know|got)|^(?:hi|hello|hey)\b)"
+)
+
+
+def short_date(value):
+    match = re.match(r"(\d{4})-(\d{2})-(\d{2})", value or "")
+    if not match:
         return ""
-    prefix = (buyer or "").strip() or "Tender"
-    return _clip("%s: %s" % (prefix, thing))
+    month = int(match.group(2))
+    if not 1 <= month <= 12:
+        return ""
+    return "%d %s" % (int(match.group(3)), MONTHS[month - 1])
+
+
+def parse_buyer(title, body):
+    """Buyer name when the notice states one. Empty when it does not."""
+    text = body or ""
+    match = re.search(r"(?i)\btender from\s+(.+?)\s+in\s+[A-Za-z]", text)
+    if match:
+        return match.group(1).strip(" .")
+    match = re.search(
+        r"[-–—]\s*([A-Z][\w'’.-]*(?:\s+[A-Z][\w'’.-]*){0,5})\s+requires\b", text)
+    if match:
+        return match.group(1).strip()
+    match = re.search(
+        r"\b([A-Z][\w'’.-]*(?:\s+[A-Z][\w'’.-]*){1,5})\s+requires\b", text)
+    if match and match.group(1).lower() not in ("an", "the"):
+        return match.group(1).strip()
+    return ""
+
+
+def tender_summary(lead):
+    """Buyer, country, stated value and closing date. Never 'Tender: <title>'."""
+    title = lead.get("title") or ""
+    body = lead.get("text") or ""
+    buyer = (lead.get("buyer") or "").strip() or parse_buyer(title, body)
+    countries = lead.get("countries") or []
+    country = countries[0] if countries else ""
+    amounts = lead.get("amounts") or []
+    value = (amounts[0] or "").strip() if amounts else ""
+    when = short_date(lead.get("deadline") or "")
+    bits = []
+    who = ", ".join(part for part in (buyer, country) if part)
+    if who and (buyer or country):
+        bits.append(who)
+    if value:
+        bits.append(value)
+    if when:
+        bits.append("closes " + when)
+    if buyer or value or when:
+        return " · ".join(bits), "tender"
+    sentence, via = choose_fallback(title, body)
+    if via == "fallback":
+        return sentence, "fallback"
+    return title_deliverable(title), "title"
 
 
 def _emoji_char(ch):
@@ -290,33 +350,108 @@ def _scrub(text):
     text = re.sub(r"https?://\S+|www\.\S+", " ", text)
     text = re.sub(r"(?:^|\s)#\w+", " ", text)
     text = "".join(ch for ch in text if not _emoji_char(ch))
+    text = re.sub(r"!+", "", text)
     text = re.sub(
-        r"(?i)^(?:hi all|hello all|hello|hi there|hey there|hey everyone|hi everyone|hi folks|hey folks|dear all|good morning|good afternoon)\b[,!.\s]*",
+        r"(?i)^(?:hi all|hello all|hello|hi there|hey there|hey everyone|hi everyone|"
+        r"hi folks|hey folks|hi everyone|dear all|good morning|good afternoon)\b[,!.\s]*",
         "",
         text.strip(),
     )
     return re.sub(r"\s+", " ", text).strip(" -–—")
 
 
-def fallback_summary(title, body):
-    """First useful sentence of the post, or the title, cut to about 140 characters."""
-    text = _scrub(body)
-    chosen = ""
-    for sentence in re.split(r"(?<=[.!?])\s+", text):
-        if len(re.findall(r"[A-Za-z]", sentence)) >= 12:
-            chosen = sentence.strip()
-            break
-    if not chosen:
-        chosen = _scrub(title) or (title or "Project").strip() or "Project"
-    chosen = strip_opener(chosen)
-    chosen = re.sub(r"(?i)^(?:my|some)\s+", "", chosen or "").strip()
-    if not chosen or re.match(r"(?i)^(trying|working|just|so|well|hey|hi|hello)\b", chosen):
-        chosen = strip_opener(_scrub(title)) or (title or "Project").strip() or "Project"
-    if len(chosen) <= FALLBACK_CHARS:
-        return chosen
-    cut = chosen[:FALLBACK_CHARS - 1]
+def content_count(sentence):
+    skip = FRAME | {"i", "im", "am", "we", "my", "our", "me", "just", "really", "very", "so",
+                    "also", "now", "have", "has", "had", "more", "time", "after", "been", "able",
+                    "only", "here", "there", "please", "thanks", "thank", "this", "that"}
+    count = 0
+    for word in content_words(sentence):
+        if word.isdigit() or word in skip or stem(word) in skip:
+            continue
+        count += 1
+    return count
+
+
+def is_chatter(sentence):
+    """Skip greetings, meta, thin lines, and first person with no deliverable."""
+    if not (sentence or "").strip():
+        return True
+    if CHATTER.search(sentence):
+        return True
+    if re.search(r"(?i)\b(i|i'm|i am|my|we|we're|we are|our)\b", sentence) and not DELIVERABLE.search(sentence):
+        return True
+    if content_count(sentence) < 5 and not DELIVERABLE.search(sentence):
+        return True
+    return False
+
+
+def clip_fallback(text):
+    text = re.sub(r"\s+", " ", (text or "")).strip()
+    if len(text) <= FALLBACK_CHARS:
+        return text
+    cut = text[:FALLBACK_CHARS - 1]
     cut = cut.rsplit(" ", 1)[0] if " " in cut else cut
     return cut.rstrip(" ,;:-") + "…"
+
+
+def title_deliverable(title):
+    """Title with the asking fluff removed: Need help with, Looking for, Urgent, !!!."""
+    text = _scrub(title)
+    text = re.sub(r"\b[A-Z]{1,10}\d{2,}\b", " ", text)
+    text = re.sub(r"^[A-Z]{2,5}\s*[-–—]\s*", "", text.strip())
+    text = re.sub(r"(?i)\burgent\b", "", text)
+    text = re.sub(
+        r"(?i)^(need help with|looking for(?:\s+(?:a|an|someone to))?|i need|we need)\s+",
+        "",
+        text,
+    )
+    text = strip_opener(text)
+    text = re.sub(r"\s+", " ", text).strip(" -–—,.:")
+    return text or _scrub(title) or "Project"
+
+
+def overlaps_title(summary, title):
+    """True when more than 80% of the summary's content words are in the title."""
+    words = [word for word in content_words(summary) if word not in FRAME and not word.isdigit()]
+    if not words:
+        return False
+    title_words = set(content_words(title))
+    title_stems = {stem(word) for word in title_words}
+    hits = sum(1 for word in words if word in title_words or stem(word) in title_stems)
+    return hits / float(len(words)) > 0.8
+
+
+def naturalise(line, source):
+    """Turn 'migrate my X to Y' into a noun phrase when those words are in the post."""
+    match = re.match(r"(?i)^migrate (?:my|our|a) (.+?) to (.+?)\.?$", line or "")
+    if match:
+        noun = "%s migration to %s" % (match.group(1).strip(), match.group(2).strip(" ."))
+        extra = ungrounded(noun, source)
+        if extra in ("", "migration"):
+            return noun[0].upper() + noun[1:]
+        return "Migrate a %s to %s" % (match.group(1).strip(), match.group(2).strip(" ."))
+    return re.sub(r"(?i)\b(?:my|our)\b", "a", line or "")
+
+
+def choose_fallback(title, body):
+    """Next real sentence, or the title's deliverable when the body is chatter."""
+    text = _scrub(body)
+    for sentence in re.split(r"(?<=[.!?])\s+", text):
+        sentence = re.sub(r"(?i)^(however|also|and)\b[, ]*", "", sentence).strip()
+        if not sentence or is_chatter(sentence):
+            continue
+        line = strip_opener(sentence)
+        line = naturalise(line, (title or "") + "\n" + (body or ""))
+        if not line or is_chatter(line) or not DELIVERABLE.search(line):
+            continue
+        if overlaps_title(line, title):
+            continue
+        return clip_fallback(line), "fallback"
+    return clip_fallback(title_deliverable(title)), "title"
+
+
+def fallback_summary(title, body):
+    return choose_fallback(title, body)[0]
 
 
 def settle(lead):
@@ -324,10 +459,10 @@ def settle(lead):
     title = lead.get("title") or ""
     text = lead.get("text") or ""
     if is_tender(lead):
-        line = tender_line(title, lead.get("buyer") or "")
-        return (line or fallback_summary(title, text)), ("tender" if line else "fallback")
+        return tender_summary(lead)
     if role_blocked(lead.get("kind") or "", title, text):
-        return fallback_summary(title, text), "fallback"
+        line, via = choose_fallback(title, text)
+        return line, via
     return None
 
 
@@ -336,7 +471,8 @@ def accept(summary, title, source):
     plain = unwrap_summary(summary)
     if _plain(plain) and _plain(plain) == _plain(title):
         return "", "repeats the title"
-    line = strip_opener(plain)
+    blob = (title or "") + "\n" + (source or "")
+    line = naturalise(strip_opener(plain), blob)
     if not line or not re.search(r"[A-Za-z]", line):
         return "", "empty"
     if not any(word not in FRAME and stem(word) not in FRAME and not word.isdigit()
@@ -348,9 +484,8 @@ def accept(summary, title, source):
         return "", "asks a question"
     if len(line.split()) > MAX_WORDS or len(line) > MAX_CHARS:
         return "", "too long"
-    if _plain(line) == _plain(title):
+    if _plain(line) == _plain(title) or overlaps_title(line, title):
         return "", "repeats the title"
-    blob = (title or "") + "\n" + (source or "")
     for match in NUM.finditer(line):
         token = canon(match.group())
         if not number_present(token, blob):
@@ -360,6 +495,9 @@ def accept(summary, title, source):
         if amount not in source_money:
             return "", "currency amount not in the post"
     missing = ungrounded(line, blob)
+    # "migration" is the noun form of "migrate" when the post already says migrate.
+    if missing == "migration" and re.search(r"(?i)\bmigrat", blob):
+        missing = ""
     if missing:
         return "", "word %s not in the post" % missing
     return line, ""
@@ -441,19 +579,19 @@ def fill(leads, cache, infer, max_new=MAX_NEW, wall=WALL_BUDGET):
     rest = model_queue[max_new:]
     stats["pending"] = len(rest)
     for lead in rest:
-        _remember(cache, stats, rows, lead, fallback_summary(lead.get("title") or "", lead.get("text") or ""),
-                  "fallback", 0.0, done=False)
+        line, via = choose_fallback(lead.get("title") or "", lead.get("text") or "")
+        _remember(cache, stats, rows, lead, line, via, 0.0, done=False)
     if infer is None:
         for lead in todo:
-            _remember(cache, stats, rows, lead, fallback_summary(lead.get("title") or "", lead.get("text") or ""),
-                      "fallback", 0.0, done=False)
+            line, via = choose_fallback(lead.get("title") or "", lead.get("text") or "")
+            _remember(cache, stats, rows, lead, line, via, 0.0, done=False)
         return cache, stats, rows
     started = time.monotonic()
     for lead in todo:
         if wall is not None and time.monotonic() - started > wall:
             print("Summaries stopped: time budget reached", flush=True)
-            _remember(cache, stats, rows, lead, fallback_summary(lead.get("title") or "", lead.get("text") or ""),
-                      "fallback", 0.0, done=False)
+            line, via = choose_fallback(lead.get("title") or "", lead.get("text") or "")
+            _remember(cache, stats, rows, lead, line, via, 0.0, done=False)
             continue
         t0 = time.perf_counter()
         try:
@@ -466,11 +604,20 @@ def fill(leads, cache, infer, max_new=MAX_NEW, wall=WALL_BUDGET):
             continue
         seconds = round(time.perf_counter() - t0, 2)
         shown, reason = accept(raw, lead.get("title") or "", lead.get("text") or "")
+        if not shown:
+            lead["strict"] = True
+            try:
+                raw = infer(lead)
+                seconds = round(time.perf_counter() - t0, 2)
+                shown, reason = accept(raw, lead.get("title") or "", lead.get("text") or "")
+            except Exception as err:
+                print("summary %s retry failed: %s" % (lead["id"], err), flush=True)
+                shown = ""
         if shown:
             _remember(cache, stats, rows, lead, shown, "model", seconds)
         else:
-            _remember(cache, stats, rows, lead, fallback_summary(lead.get("title") or "", lead.get("text") or ""),
-                      "fallback", seconds)
+            line, via = choose_fallback(lead.get("title") or "", lead.get("text") or "")
+            _remember(cache, stats, rows, lead, line, via, seconds)
     return cache, stats, rows
 
 
@@ -566,10 +713,11 @@ def stop_server(proc):
 def make_infer(port):
     def infer(lead):
         user = "Title: %s\n\nPost:\n%s" % (lead.get("title") or "", lead.get("text") or "")
-        messages = [{"role": "system", "content": SYSTEM}]
-        for sample, answer in EXAMPLES:
-            messages.append({"role": "user", "content": sample})
-            messages.append({"role": "assistant", "content": answer})
+        messages = [{"role": "system", "content": STRICT if lead.get("strict") else SYSTEM}]
+        if not lead.get("strict"):
+            for sample, answer in EXAMPLES:
+                messages.append({"role": "user", "content": sample})
+                messages.append({"role": "assistant", "content": answer})
         messages.append({"role": "user", "content": user})
         body = {
             "messages": messages,
@@ -705,7 +853,9 @@ def run(argv):
                 continue
             saved = stored.get(item["id"]) or {}
             leads.append(dict(id=item["id"], title=item.get("title") or "", text=source_text(item, texts),
-                              kind=saved.get("kind") or "", source=item.get("source") or ""))
+                              kind=saved.get("kind") or "", source=item.get("source") or "",
+                              buyer=item.get("buyer") or "", countries=item.get("countries") or [],
+                              deadline=item.get("deadline") or "", amounts=item.get("amounts") or []))
         cache, stats, rows = summarise_with_model(leads, cache, args.server, args.model, args.port, max_new)
         try:
             save_cache(cache_path, cache)

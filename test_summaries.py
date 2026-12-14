@@ -73,16 +73,17 @@ class PostCheck(unittest.TestCase):
         self.assertIn("number", reason)
 
     def test_drops_a_currency_symbol_the_post_does_not_use(self):
-        text, reason = summaries.accept("They want a £400 website.", "Website", "Budget $400 for the website build.")
+        text, reason = summaries.accept("They want a £400 website.", "Shop project", "Budget $400 for the website build.")
         self.assertEqual(text, "")
         self.assertIn("currency", reason)
         # The digit is in the post, but not as a price.
-        text, reason = summaries.accept("They want a $5 website.", "Website", "I need 5 pages on the website.")
+        text, reason = summaries.accept("They want a $5 website.", "Shop project", "I need 5 pages on the website.")
         self.assertEqual(text, "")
         self.assertIn("currency", reason)
 
     def test_a_number_in_the_title_counts(self):
-        text, reason = summaries.accept("They want phase 1 of the audit.", "Phase 1 audit", "Build the audit.")
+        text, reason = summaries.accept("They want phase 1 of the clinic website audit.", "Phase 1 kickoff",
+                                        "Build the audit for the clinic website.")
         self.assertEqual(reason, "")
         self.assertTrue(text)
 
@@ -109,9 +110,10 @@ class PostCheck(unittest.TestCase):
         self.assertTrue("people" in reason or "work" in reason or "recommendation" in reason)
 
     def test_stemming_keeps_plurals_and_endings(self):
-        text, reason = summaries.accept("They want web designers.", "Web designer", "Need a web designer.")
+        text, reason = summaries.accept("They want web designers for the clinic website.", "Clinic project",
+                                        "Need a web designer for the clinic website.")
         self.assertEqual(reason, "")
-        self.assertEqual(text, "Web designers.")
+        self.assertEqual(text, "Web designers for the clinic website.")
         text, reason = summaries.accept("They want a website designed and developing.", "Website",
                                         "Please design and develop a website.")
         self.assertEqual(reason, "")
@@ -138,22 +140,24 @@ class TendersAndRoles(unittest.TestCase):
                     text="Appoint a supplier to design a CRM.", source="Contracts Finder", kind="tenders")
         cache, stats, rows = summaries.fill([item], {}, infer)
         self.assertEqual(calls, [])
-        self.assertEqual(rows[0]["summary"], "Tender: Customer Relationship Management Platform (CRM)")
-        self.assertLessEqual(len(rows[0]["summary"].split()), 24)
+        self.assertNotIn("Tender:", rows[0]["summary"])
+        self.assertIn("CRM", rows[0]["summary"])
         self.assertNotIn("CA18812", rows[0]["summary"])
-        self.assertEqual(stats["kept"], 1)
-        code = summaries.tender_line("FSCS586 Legal LLM AI Solution")
-        self.assertEqual(code, "Tender: Legal LLM AI Solution")
-        self.assertEqual(summaries.tender_line("Lowestoft Town Hall Website Design and Development", "Lowestoft Town Council"),
-                         "Lowestoft Town Council: Lowestoft Town Hall Website Design and Development")
-        contract = summaries.tender_line(
-            "Contract for the Design, Development, Migration, Hosting and Support for Visit County Durham")
-        self.assertTrue(contract.startswith("Tender: Design, Development"))
-        self.assertLessEqual(len(contract.split()), 24)
-        long = summaries.tender_line(" ".join(["website"] * 40))
-        self.assertLessEqual(len(long.split()), 24)
-        self.assertLessEqual(len(long), 141)
-        self.assertTrue(long.startswith("Tender:"))
+        agri = dict(title="Request for Tenders for a website",
+                    text="An Rialálaí Agraibhia - Agri-Food Regulator requires a new website.",
+                    countries=["Ireland"], amounts=["€100,000"], deadline="2026-01-09T00:00:00Z",
+                    source="TED", kind="ted")
+        self.assertEqual(summaries.tender_summary(agri)[0],
+                         "Agri-Food Regulator, Ireland · €100,000 · closes 9 Jan")
+        partial = dict(title="Town hall website", text="Tender from Lowestoft Town Council in United Kingdom.",
+                       countries=["UK"], amounts=[], deadline="", source="FreeTender", kind="freetender")
+        self.assertEqual(summaries.tender_summary(partial)[0], "Lowestoft Town Council, UK")
+        bare = dict(title="Need help with a booking website for the clinic",
+                    text="See the notice for eligibility and submission details.",
+                    countries=[], amounts=[], deadline="", source="TED", kind="ted")
+        line, via = summaries.tender_summary(bare)
+        self.assertNotIn("Tender:", line)
+        self.assertIn("booking website", line.lower())
 
     def test_role_posts_are_skipped_and_one_offs_are_not(self):
         calls = []
@@ -168,7 +172,8 @@ class TendersAndRoles(unittest.TestCase):
         cache, stats, _rows = summaries.fill([role], {}, infer)
         self.assertEqual(calls, [])
         self.assertTrue(cache["r"]["summary"])
-        self.assertEqual(cache["r"]["reason"], "fallback")
+        self.assertIn(cache["r"]["reason"], ("fallback", "title"))
+        self.assertNotIn("join our team", cache["r"]["summary"].lower())
         one = dict(id="o", title="Automation Specialist",
                    text="One-off fixed-price website for the shop. We are looking for an experienced specialist.",
                    kind="freelancer", source="Freelancer.com")
@@ -341,9 +346,44 @@ class Fallback(unittest.TestCase):
         self.assertTrue(text)
         long = "Please build a website for the shop " + ("with extra pages and forms " * 20)
         cut = summaries.fallback_summary("Shop website", long)
-        self.assertLessEqual(len(cut), 140)
+        self.assertLessEqual(len(cut), 90)
         self.assertTrue(cut.endswith("…"))
         self.assertNotIn("  ", cut)
+        short, _via = summaries.choose_fallback("Clinic website", "Please build a booking website for the clinic.")
+        self.assertFalse(short.endswith("…"))
+        self.assertLessEqual(len(short), 90)
+
+    def test_skips_chatter_and_uses_the_title_when_nothing_is_left(self):
+        bubble = ("Hi everyone I am reposting this after 3 months, as I now have more time. "
+                  "I am fairly new to bubble, with only 1.5 years experience.")
+        text, via = summaries.choose_fallback("Need help with finishing app and bringing it to market", bubble)
+        self.assertNotIn("reposting", text.lower())
+        self.assertNotIn("as i now have", text.lower())
+        self.assertEqual(via, "title")
+        self.assertIn("finishing app", text.lower())
+        fall = ("Hey Folks, I am looking for some freelance support on my small company called FallLine. "
+                "Happy to chat.")
+        text, via = summaries.choose_fallback(
+            "Airtable process automation and agent integration (e.g. Make-API)", fall)
+        self.assertNotIn("fallline", text.lower())
+        self.assertNotIn("freelance support", text.lower())
+        self.assertEqual(via, "title")
+        self.assertIn("Airtable", text)
+
+    def test_drops_a_near_copy_of_the_title(self):
+        text, reason = summaries.accept(
+            "WordPress specific", "Gravity form specific and WordPress specific",
+            "Gravity form specific and WordPress specific work.")
+        self.assertEqual(text, "")
+        self.assertIn("title", reason)
+
+    def test_turns_migrate_my_store_into_a_noun_phrase(self):
+        source = "Please migrate my WooCommerce store to Shopify."
+        self.assertEqual(summaries.naturalise("migrate my WooCommerce store to Shopify", source),
+                         "WooCommerce store migration to Shopify")
+        kept, reason = summaries.accept("Migrate my WooCommerce store to Shopify.", "Store move", source)
+        self.assertEqual(reason, "")
+        self.assertEqual(kept, "WooCommerce store migration to Shopify")
 
     def test_strips_they_want(self):
         text, reason = summaries.accept("They are looking for a website for the shop.", TITLE, POST)
@@ -379,7 +419,8 @@ class Fallback(unittest.TestCase):
             self.assertTrue(row["summary"].strip(), row["id"])
             self.assertLessEqual(len(row["summary"]), 140)
             self.assertLessEqual(len(row["summary"].split()), 24)
-        self.assertTrue(rows[0]["summary"].startswith("Tender:"))
+        self.assertNotIn("Tender:", rows[0]["summary"])
+        self.assertTrue(rows[0]["summary"].strip())
 
 
 if __name__ == "__main__":
