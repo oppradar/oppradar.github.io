@@ -81,7 +81,11 @@ class NewBusinesses(unittest.TestCase):
                    neighborhoods_analysis_boundaries='Mission', business_zip='94110-1234', dba_start_date='2026-12-11T00:00:00.000', full_business_address='9 Main St'),
               dict(uniqueid='b', dba_name='Thi The Tran', ownership_name='Tran Thi The', self_reported_naics_code='541611', dba_start_date='2026-12-11T00:00:00.000'),
               dict(uniqueid='c', dba_name='Kay Press', ownership_name='Kay Press LLC', self_reported_naics_code='722511', dba_start_date='2026-12-10T00:00:00.000')]
-        got = signals.san_francisco(NOW, fetch=lambda u: json.dumps(sf).encode())
+        seen_sf = []
+        got = signals.san_francisco(NOW, fetch=lambda u: seen_sf.append(u) or json.dumps(sf).encode())
+        self.assertIn('https://data.sf.gov/', seen_sf[0])
+        self.assertNotIn('data.sfgov.org', seen_sf[0])
+        self.assertEqual(got[0]['url'], 'https://data.sf.gov/d/g8m3-pdis')
         self.assertEqual([b['name'] for b in got], ['Buffalo Mechanical', 'Kay Press'])
         self.assertEqual(got[0]['place'], 'Mission, San Francisco CA, 94110')
         self.assertEqual(got[0]['type'], 'Trades contractor')

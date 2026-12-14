@@ -202,7 +202,7 @@ def window(now):
 
 def san_francisco(now, fetch=get, budget=None):
     start, end = window(now)
-    rows = socrata('data.sfgov.org', 'g8m3-pdis', f"dba_start_date>='{start}' AND dba_start_date<='{end}T23:59:59' AND city='San Francisco'", 'dba_start_date DESC', fetch)
+    rows = socrata('data.sf.gov', 'g8m3-pdis', f"dba_start_date>='{start}' AND dba_start_date<='{end}T23:59:59' AND city='San Francisco'", 'dba_start_date DESC', fetch)
     out = []
     for r in rows:
         kind = naics(r.get('self_reported_naics_code'))
@@ -212,7 +212,7 @@ def san_francisco(now, fetch=get, budget=None):
         place = ', '.join(x for x in (r.get('neighborhoods_analysis_boundaries'), 'San Francisco CA', (r.get('business_zip') or '')[:5]) if x)
         out.append(dict(id='sf-' + r['uniqueid'], name=name, type=kind[0], pitch=kind[1], place=place, area='San Francisco',
                         country='US', source='DataSF', started=iso_day(r.get('dba_start_date')),
-                        url='https://data.sfgov.org/d/g8m3-pdis'))
+                        url='https://data.sf.gov/d/g8m3-pdis'))
     return out
 
 def los_angeles(now, fetch=get, budget=None):
