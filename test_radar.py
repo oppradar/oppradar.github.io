@@ -80,7 +80,7 @@ class Ranking(unittest.TestCase):
                      'Necesito automatizar mi negocio con n8n y un chatbot para clientes, presupuesto $500'):
             self.assertIsNone(score(text),text)
     def test_rate_and_small(self):
-        self.assertIn('rate may not be total',score('Hiring a Make.com developer today at £75/hour')['checks'])
+        self.assertIsNone(score('Hiring a Make.com developer today at £75/hour'))
         self.assertIsNone(score('Need someone today to automate my emails £5'))
     def test_age(self):
         self.assertIsNone(score(age=CFG['watch_hours']+1))
@@ -549,6 +549,29 @@ class Workflow(unittest.TestCase):
         small=next(p for p in feed['items'] if p['url'].endswith('/small'))
         self.assertEqual((big['high_ticket'],big['badges'][0],small['high_ticket']),(True,'High ticket',False))
         self.assertEqual(feed['meta']['high_ticket'],1)
+    def test_contract_and_repeat_roles_blocked(self):
+        for text in ('Senior React developer for a 6-month contract, W2 or C2C only. Need help building our web app, $5,000',
+                     'Contract-to-hire Salesforce admin needed to set up our CRM. Budget $3,000',
+                     'Need an ongoing WordPress developer, 20 hours per week, to build and maintain our website. $2,000',
+                     'Looking for a monthly retainer for website maintenance and new landing pages. Budget $1,500',
+                     'Merkle is hiring a Shopify developer to build a store for a client. Budget $2,000',
+                     'Mercor talent network: AI engineers wanted to build chatbot agents, $110 per hour',
+                     'Hiring a 1099 contractor to build automation workflows in n8n. Budget $1,200',
+                     'Long-term developer needed to build apps for our business. Budget $2,500',
+                     'Our client is looking for a web developer to build a website. Budget $1,800',
+                     'Need someone to build an n8n workflow, $40/hr'):
+            self.assertIsNone(score(text),text)
+        src=dict(name='Freelancer.com',kind='freelancer',buyer_board=True)
+        hourly=dict(row('Build a booking website for my salon',link='https://www.freelancer.com/projects/x'),client_market='United States',client_budget='Budget: $25 - $50/hr USD')
+        self.assertIsNone(rank.assess(rank.normal(hourly,src),NOW,CFG))
+        fixed=dict(hourly,client_budget='Budget: $750 - $1500 USD',url='https://www.freelancer.com/projects/y')
+        self.assertIsNotNone(rank.assess(rank.normal(fixed,src),NOW,CFG))
+    def test_one_off_projects_still_pass(self):
+        for text in ('Need a new website for my plumbing business in Leeds. Budget £1,200, one-off project',
+                     'Looking to hire someone to build a booking website for our clinic. Budget $1,500. Open to long-term collaboration if it goes well',
+                     'We need a GoHighLevel expert to set up follow-up automation for our salon. $1,000',
+                     'Hiring a freelancer to build an AI receptionist for our dental practice. Budget $2,000'):
+            self.assertIsNotNone(score(text),text)
     def test_budget(self):
         self.assertEqual([publish.budget_usd(a) for a in (['$15 - $25'],['₹600 - ₹1500'],['$2k'],['$60/hr'],[])],[25,18,2000,None,None])
 

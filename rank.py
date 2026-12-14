@@ -89,6 +89,12 @@ PAID=r'\b(?:budget|paid|paying|happy to pay|will pay|payment|fixed (?:price|fee)
 LONG=r'\b(?:ongoing|long[ -]term|part[ -]?time|per month|retainer|\d+[ -]?(?:weeks?|months?)|[3-9]\d[ -]?days?)\b'
 MONEY=re.compile(r'(?<!\w)(?:(?:GBP|USD|EUR|CAD|AUD|INR|US\$|[$£€₹])\s?\d[\d,]*(?:\.\d+)?(?:[kK]\b)?|\d[\d,]*(?:\.\d+)?\s?(?:GBP|USD|EUR|CAD|AUD|INR)\b)(?:\s?(?:-|–|to)\s?(?:[$£€₹]|GBP|USD|EUR)?\s?\d[\d,]*(?:\.\d+)?[kK]?)?(?:\s?(?:/|per )\s?(?:hours?|hrs?|h|days?|months?|years?|mo|yr)\b)?',re.I)
 
+# Contract, staffing and repeat roles are not one-off client projects.
+ROLE=re.compile(r"\b(?:contract[ -]to[ -]hire|c2h|w-?2|c2c|corp[ -]to[ -]corp|1099|(?:contract|contractor|freelance|temp|temporary|remote|hybrid|part[ -]time) (?:roles?|positions?|opportunit\w+|jobs?|vacanc\w+|openings?)|\d+[ -]?(?:months?|weeks?|mo)[ -](?:contract|engagement|role|position|assignment)|(?:long[ -]term|ongoing|full[ -]time|part[ -]time|permanent) (?:contract|role|position|engagement|assignment|developer|designer|engineer|partner(?:ship)?|basis|retainer|support role|freelancer|va)s?|staff(?:ing)? augmentation|staffing (?:agency|firm|company|partner)|talent (?:network|pool|community)|(?:monthly |ongoing )?retainers?|hourly (?:role|contract|position|pay)|paid hourly|\d+\+? ?(?:hours?|hrs?) (?:a|per|/) ?(?:week|wk|month)|hours? per week|(?:per|a|/) ?month (?:retainer|contract)|on behalf of (?:our|a|one of our) clients?|for (?:one of )?our clients?|our client is (?:looking|seeking|hiring)|join (?:our|the) team|apply (?:now|here|today)|recruit(?:er|ing|ment)\b|headhunt\w*)\b")
+HOURLY=re.compile(r'(?:[$£€]|\b(?:usd|gbp|eur|cad|aud|nzd) ?)\d[\d,.]*(?:\s?(?:-|–|to)\s?[$£€]?\d[\d,.]*)?\s?(?:usd|gbp|eur|cad|aud|nzd)?\s?(?:/|per |an |a )\s?(?:hr|hour)s?\b',re.I)
+# Agencies, consultancies and large companies that post repeat listings or recruit through them.
+REPEAT_POSTER=re.compile(r"\b(?:merkle|mercor|accenture|deloitte|cognizant|infosys|wipro|capgemini|randstad|robert half|teksystems|insight global|toptal|turing\.com|remotasks|data ?annotation(?:\.tech)?|alignerr|crossover|andela|micro1|braintrust|kforce|aerotek|apex systems|hays|adecco|manpower)\b")
+
 def normal(row,s):
     link=canonical(row['url'])
     body=clean(row.get('text'))
@@ -200,6 +206,11 @@ def assess(post,now,cfg):
         return None
     if post.get('require') and not re.search(post['require'],t):
         return None
+    # One-off projects only: no contract, staffing, hourly or retainer roles, and no repeat agency posters.
+    # Public tenders are fixed procurements, so their contract wording is expected.
+    if post['kind'] not in ('tenders','freetender'):
+        if ROLE.search(t) or REPEAT_POSTER.search(t) or HOURLY.search(t) or '/hr' in (post.get('client_budget') or ''):
+            return None
     if not english(words) or re.search(NONTARGET_MONEY,t):
         return None  # English-speaking markets only
     where=countries(words)
