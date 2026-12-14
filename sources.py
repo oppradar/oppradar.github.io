@@ -60,6 +60,11 @@ def jobs(cfg,now):
                 start=int(phrase)
                 endpoint = 'https://www.find-tender.service.gov.uk/api/1.0/ocdsReleasePackages?' + url.urlencode(dict(
                     limit=100,updatedFrom=iso(now-(start+3)*3600)[:-1],updatedTo=iso(now-start*3600)[:-1]))
+            elif kind == 'ted':
+                # EU TED search API (anonymous). fetch() sends this as the JSON body of a POST.
+                endpoint = 'https://api.ted.europa.eu/v3/notices/search?' + url.urlencode(dict(
+                    q='buyer-country='+phrase+' AND notice-type IN (cn-standard cn-social pin-cfc-standard) AND publication-date>='+since[:10].replace('-',''),
+                    limit=250))
             elif kind == 'github':
                 endpoint = 'https://api.github.com/search/issues?' + url.urlencode(dict(
                     q='is:issue is:open no:assignee created:>='+since[:10]+' '+phrase,
@@ -127,6 +132,9 @@ def reddit_token():
     _reddit.update(token=data['access_token'],expires=time.time()+int(data.get('expires_in',3600))-120)
     return _reddit['token']
 
+TED_FIELDS=['publication-number','notice-title','publication-date','notice-type','estimated-value-lot','estimated-value-cur-lot',
+            'buyer-name','deadline-receipt-tender-date-lot','description-lot','classification-cpv','links']
+
 def fetch(endpoint,etag=''):
     headers={'User-Agent':'OpportunityRadar/1.0 (personal feed reader)', 'Accept':'*/*'}
     if url.urlsplit(endpoint).netloc in ('freetender.net','www.peopleperhour.com'):
@@ -138,7 +146,14 @@ def fetch(endpoint,etag=''):
     # The token Actions provides raises GitHub's search limit. It is only ever sent to GitHub's API.
     if os.getenv('GITHUB_TOKEN') and url.urlsplit(endpoint).netloc=='api.github.com':
         headers['Authorization']='Bearer '+os.environ['GITHUB_TOKEN']
-    with http.build_opener(HTTPSOnly()).open(http.Request(endpoint,headers=headers),timeout=12) as r:
+    body=None
+    if url.urlsplit(endpoint).netloc=='api.ted.europa.eu':
+        query=dict(url.parse_qsl(url.urlsplit(endpoint).query))
+        body=json.dumps(dict(query=query['q'],fields=TED_FIELDS,limit=int(query.get('limit',100)))).encode()
+        headers.update({'Content-Type':'application/json','Accept':'application/json'})
+        headers.pop('If-None-Match',None)
+        endpoint=endpoint.split('?')[0]
+    with http.build_opener(HTTPSOnly()).open(http.Request(endpoint,data=body,headers=headers),timeout=12) as r:
         data=r.read(4_000_001)
         if len(data)>4_000_000:
             raise ValueError('over 4 MB')
@@ -386,6 +401,27 @@ def parse(s,data):
             yield dict(title=t['title'],text=t.get('description',''),url='https://www.find-tender.service.gov.uk/Notice/'+ident,
                        published=t.get('datePublished') or release['date'],inactive=t.get('status') not in (None,'active'),
                        deadline=end,client_budget=budget,currency='GBP',client_market='United Kingdom')
+    elif kind=='ted':
+        for n in obj.get('notices') or []:
+            def english(field):
+                v=(n.get(field) or {}).get('eng') or ''
+                return v if isinstance(v,str) else ' '.join(v)
+            full=english('notice-title')
+            # Titles read "Ireland – <category> – <the buyer's title>".
+            if not full.startswith('Ireland – '):
+                continue
+            title=full.split(' – ',2)[-1].strip()
+            cpv=n.get('classification-cpv') or []
+            if not (TENDER_SCOPE.search(title) or any(str(c).startswith('72413') for c in cpv)):
+                continue
+            ident=str(n.get('publication-number',''))
+            deadlines=sorted(str(d)[:10] for d in n.get('deadline-receipt-tender-date-lot') or [])
+            if not re.fullmatch(r'\d{1,8}-\d{4}',ident) or not deadlines:
+                continue
+            values=[float(v) for v,c in zip(n.get('estimated-value-lot') or [],n.get('estimated-value-cur-lot') or []) if c=='EUR' and float(v)>0]
+            yield dict(title=title,text=english('description-lot'),url='https://ted.europa.eu/en/notice/-/detail/'+ident,
+                       published=str(n['publication-date'])[:10]+'T00:00:00Z',deadline=deadlines[-1]+'T12:00:00Z',
+                       client_budget='€'+format(max(values),',.0f') if values else '',currency='EUR',client_market='Ireland')
     elif kind=='forum':
         root='https://'+url.urlsplit(s['url']).netloc
         for t in obj['topic_list']['topics']:

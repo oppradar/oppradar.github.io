@@ -142,6 +142,7 @@ function meta(p){
     if(lane(p)!=='market')n.append(el('span','direct',lane(p)==='direct'?'Direct':'Tender'));
     const source=el('span','src');
     if(p.source==='FreeTender')source.append(link('Data: FreeTender (freetender.net)',p.url));
+    if(p.source==='TED')source.append(link('Data: TED (ted.europa.eu), shortened','https://ted.europa.eu/'));
     else source.textContent=p.source;
     n.append(source);
   }

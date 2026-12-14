@@ -185,6 +185,31 @@ class Readers(unittest.TestCase):
         self.assertEqual((rows[0]['client_budget'],rows[0]['client_market'],rows[0]['inactive']),('£20,000','United Kingdom',False))
         lead=rank.assess(rank.normal(rows[0],s),NOW,CFG)
         self.assertEqual((lead['countries'],lead['high_ticket'],lead['skills'][0]),(['UK'],True,'Websites'))
+    def test_ted_ireland(self):
+        s=next(x for x in CFG['sources'] if x['kind']=='ted')
+        [(name,src,endpoint)]=list(sources.jobs(dict(CFG,sources=[s]),NOW))
+        self.assertIn('buyer-country%3DIRL',endpoint)
+        notice=lambda num,title,value='292500':{'publication-number':num,'notice-title':{'eng':title},'publication-date':'2026-12-12+01:00',
+            'deadline-receipt-tender-date-lot':['2027-01-17Z'],'estimated-value-lot':[value],'estimated-value-cur-lot':['EUR'],
+            'description-lot':{'eng':['Design and build of a new website with a content system.']},'classification-cpv':['72413000']}
+        data=json.dumps(dict(notices=[notice('792900-2026','Ireland – World wide web (www) site design services – OPW Heritage Ireland Website Development'),
+            dict(notice('792901-2026','Ireland – Railway equipment – Passenger Information Display Systems'),**{'classification-cpv':['34632000']}),
+            notice('792902-2026','Belgium, Ireland – Website services – Joint EU website')])).encode()
+        rows=list(sources.parse(s,data))
+        self.assertEqual([r['title'] for r in rows],['OPW Heritage Ireland Website Development'])
+        self.assertEqual((rows[0]['url'],rows[0]['client_budget'],rows[0]['deadline']),('https://ted.europa.eu/en/notice/-/detail/792900-2026','€292,500','2027-01-17T12:00:00Z'))
+        lead=rank.assess(rank.normal(rows[0],s),NOW,CFG)
+        self.assertEqual((lead['countries'],lead['high_ticket']),(['Ireland'],True))
+        class Reply:
+            headers={}
+            def __enter__(self): return self
+            def __exit__(self,*a): return False
+            def read(self,n): return b'{"notices":[]}'
+        with patch('urllib.request.OpenerDirector.open',return_value=Reply()) as opened:
+            sources.fetch(endpoint)
+        req=opened.call_args[0][0]
+        self.assertEqual((req.get_method(),req.full_url),('POST','https://api.ted.europa.eu/v3/notices/search'))
+        self.assertIn('buyer-country=IRL',json.loads(req.data)['query'])
     def test_peopleperhour_page(self):
         def job(i,country,state='open',posted='2026-12-13 18:30:00'):
             return {str(i):dict(attributes=dict(proj_id=i,title=f'Website for my bakery {i}',proj_desc='Need a simple website with an order form.',

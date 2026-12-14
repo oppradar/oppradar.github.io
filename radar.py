@@ -236,7 +236,7 @@ def ranked(db,cfg,now):
     seen=set()
     out=[]
     # The same notice can appear on several tender services: keep the most official copy.
-    order={'Contracts Finder':0,'Find a Tender':1,'FreeTender':2}
+    order={'Contracts Finder':0,'Find a Tender':1,'TED':1,'FreeTender':2}
     def notice(p):
         return (re.sub(r'[^a-z0-9]+',' ',p['title'].casefold()).strip(),p['deadline'][:10])
     official={}
