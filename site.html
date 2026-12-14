@@ -1,149 +1,90 @@
 <!doctype html>
-<html lang="en">
+<html lang="en-GB">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
-<meta name="referrer" content="no-referrer">
-<meta name="description" content="Free, continuously updated client leads for AI and automation agencies: businesses asking for chatbots, voice agents, CRM and workflow automation.">
-<title>{{TITLE}}</title>
-<link rel="alternate" type="application/atom+xml" title="{{TITLE}}" href="feed.xml">
-<link rel="alternate" type="application/json" title="{{TITLE}} JSON" href="feed.json">
-<style>
-:root{--bg:#f4f5f1;--card:#fff;--ink:#14201e;--dim:#5b6b67;--line:#dfe5e0;--accent:#0b6b58;--accent-ink:#fff;--good:#e3f3ea;--good-ink:#11573f;--warn:#fdf0d8;--warn-ink:#7a4507;--chip:#eef1ec}
-@media (prefers-color-scheme:dark){:root{--bg:#101615;--card:#18201f;--ink:#e6ece9;--dim:#9aaaa5;--line:#2a3533;--accent:#4fc3a1;--accent-ink:#06231c;--good:#16352a;--good-ink:#8fe0be;--warn:#3a2c12;--warn-ink:#f2c879;--chip:#212b29}}
-*{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;-webkit-font-smoothing:antialiased}
-main{width:min(920px,94vw);margin:auto;padding:36px 0 60px}
-h1{margin:0;font-size:clamp(28px,5vw,42px);letter-spacing:-1.4px;line-height:1.1}
-h2{margin:6px 0 0;font-size:18px;line-height:1.35;letter-spacing:-.2px;overflow-wrap:anywhere}
-p{margin:0}a{color:var(--accent);text-decoration:none}a:hover{text-decoration:underline}
-.tag{margin:8px 0 0;color:var(--dim);font-size:16px;max-width:620px}
-.status{display:flex;gap:6px 14px;flex-wrap:wrap;align-items:center;margin-top:16px;font-size:13px;color:var(--dim)}
-.dot{width:8px;height:8px;border-radius:50%;background:#2fa37c;display:inline-block;margin-right:6px}.dot.off{background:#d18b1d}
-details{font-size:13px;color:var(--dim)}summary{cursor:pointer}details ul{margin:8px 0 0;padding-left:18px}
-.banner{margin-top:16px;background:var(--warn);color:var(--warn-ink);padding:10px 14px;border-radius:8px;font-size:14px}
-.controls{position:sticky;top:0;z-index:2;background:var(--bg);padding:14px 0 10px;margin-top:22px;border-bottom:1px solid var(--line)}
-.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.row+.row{margin-top:10px}
-input,select,button{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px 12px}
-input[type=search]{flex:1;min-width:220px}
-button{cursor:pointer}button.chip{background:var(--chip);border-color:transparent;padding:6px 12px;font-size:14px}
-button[aria-pressed=true]{background:var(--accent);color:var(--accent-ink)}
-label.toggle{display:flex;gap:6px;align-items:center;font-size:14px;color:var(--dim);cursor:pointer}
-.count{margin:14px 0 4px;font-size:13px;color:var(--dim)}
-article{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 18px;margin:10px 0}
-.meta{display:flex;justify-content:space-between;gap:10px;font-size:13px;color:var(--dim);flex-wrap:wrap}
-.excerpt{margin:8px 0;color:var(--ink);opacity:.86;overflow-wrap:anywhere}
-.pills{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
-.pill{font-size:12.5px;padding:2px 8px;border-radius:999px;background:var(--chip);color:var(--dim)}
-.pill.money{background:var(--good);color:var(--good-ink);font-weight:600}.pill.good{background:var(--good);color:var(--good-ink)}.pill.warn{background:var(--warn);color:var(--warn-ink)}
-.empty{text-align:center;color:var(--dim);padding:40px 0}
-#more{display:block;margin:18px auto 0}
-footer{margin-top:40px;padding-top:18px;border-top:1px solid var(--line);font-size:13px;color:var(--dim)}footer p+p{margin-top:8px}
-</style>
+<meta name="color-scheme" content="light dark">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; font-src 'self'; script-src 'unsafe-inline'; connect-src 'self'; base-uri 'none'; form-action 'none'">
+<title>{{TITLE}} | Client leads for agencies</title>
+<meta name="description" content="Find clients looking for AI agents, websites, CRM integrations and automation. Free, searchable project briefs from communities and marketplaces.">
+<link rel="icon" href="assets/radar.svg" type="image/svg+xml">
+<link rel="alternate" type="application/atom+xml" href="feed.xml" title="Opportunity Radar">
+<link rel="preload" href="assets/dm.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="assets/horizon.jpg" as="image">
+<link rel="stylesheet" href="assets/board.css">
 </head>
 <body>
-<main>
-<header>
- <h1 id="title"></h1>
- <p class="tag" id="tagline"></p>
- <div class="status"><span id="fresh"></span><span id="total"></span>
-  <details><summary id="health"></summary><ul id="sources"></ul></details>
-  <span><a href="feed.xml">RSS</a> · <a href="feed.json">JSON</a></span></div>
- <p class="banner" id="stale" hidden></p>
-</header>
-<div class="controls" role="search">
- <div class="row"><input type="search" id="q" placeholder="Search: n8n, GoHighLevel, voice agent, HubSpot, WhatsApp…" aria-label="Search listings">
-  <select id="window" aria-label="Posted within"></select>
-  <select id="sort" aria-label="Sort"><option value="new">Newest first</option><option value="score">Best leads first</option><option value="budget">Biggest budget first</option></select></div>
- <div class="row" id="cats" aria-label="Categories"></div>
- <div class="row"><label class="toggle"><input type="checkbox" id="serious"> <span id="seriousLabel">Hide small jobs</span></label>
-  <label class="toggle"><input type="checkbox" id="budget"> Budget stated</label>
-  <label class="toggle"><input type="checkbox" id="direct"> Direct requests only (no marketplaces)</label></div>
-</div>
-<p class="count" id="count" aria-live="polite"></p>
-<div id="list"></div>
-<button id="more" hidden>Show more</button>
-<footer>
- <p><b>Who this is for.</b> AI, automation and web agencies looking for clients. Every listing is a business or person in the US, UK, Canada, Australia, New Zealand or Ireland asking for something to be built or automated: websites, AI receptionists and chatbots, n8n, Make or Zapier workflows, CRM and GoHighLevel setups, AI agents, scrapers and document processing.</p>
- <p><b>How it works.</b> Python scripts on a free scheduled runner read public sources every 15 minutes: Freelancer.com's public API (clients in those six countries only), Bluesky, the Make, n8n, Bubble and UiPath hire boards, and Mastodon hashtags. They keep requests that mention automation or AI work, drop manual services and job adverts, and publish this static page. No AI models, accounts, tracking or cookies. Reddit is being added through its official API. X needs a paid API, and LinkedIn and Facebook groups allow no automated access.</p>
- <p><b>Check before you pitch.</b> Listings are collected automatically and are not vetted. Budgets are figures found in the post, not verified; the small-job filter uses a rough currency conversion. Marketplace posts mean bidding against others and platform fees; direct requests come from community boards. Open the original post to confirm the brief and whether it is still open. Never pay to access a lead or share account access.</p>
- <p>"Best leads" ranks by recency, how clearly the post asks for automation, stated budget, urgency, scope and how few replies it has. Each link goes to the original post.</p>
-</footer>
+<svg xmlns="http://www.w3.org/2000/svg" style="position:absolute;width:0;height:0" aria-hidden="true">
+<defs>
+<symbol id="i-save" viewBox="0 0 24 24"><path d="M6 3h12a1 1 0 011 1v17l-7-4.8L5 21V4a1 1 0 011-1Z"/></symbol>
+<symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="7.5"/><path d="M16 16l5 5"/></symbol>
+<symbol id="i-tune" viewBox="0 0 24 24"><path d="M3 7h4m5 0h9M3 17h9m5 0h4"/><circle cx="9.5" cy="7" r="2.5"/><circle cx="14.5" cy="17" r="2.5"/></symbol>
+<symbol id="i-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+<symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M6 18 18 6"/></symbol>
+<symbol id="i-moon" viewBox="0 0 24 24"><path d="M20.8 14.2A9 9 0 019.8 3.3a9 9 0 1011 10.9Z"/></symbol>
+<symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5M17.5 17.5 19 19M19 5l-1.5 1.5M6.5 17.5 5 19"/></symbol>
+<symbol id="i-sort" viewBox="0 0 24 24"><path d="M3 6h18M3 12h12M3 18h7"/></symbol>
+<symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 16v-5m0-3v.2"/></symbol>
+<symbol id="i-web" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><ellipse cx="12" cy="12" rx="4.4" ry="9.5"/><path d="M3 9h18M3 15h18"/></symbol>
+<symbol id="i-flow" viewBox="0 0 24 24"><rect x="2" y="9" width="6" height="6" rx="1.6"/><rect x="16" y="2" width="6" height="6" rx="1.6"/><rect x="16" y="16" width="6" height="6" rx="1.6"/><path d="M8 12h2a2 2 0 002-2V7a2 2 0 012-2h2M9 12h1a2 2 0 012 2v3a2 2 0 002 2h2"/></symbol>
+<symbol id="i-voice" viewBox="0 0 24 24"><path d="M2 10v4m4-8v12m4-15v18m4-13v8m4-11v14m4-9v4"/></symbol>
+<symbol id="i-ai" viewBox="0 0 24 24"><path d="M10 4c1.3 6.4 2 7.1 8 8.7-6 1.3-6.7 2-8 8.3-1.4-6.3-2-7-8-8.3C8 11.1 8.6 10.4 10 4ZM19 2v6m-3-3h6"/></symbol>
+<symbol id="i-crm" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2 20v-1a5 5 0 015-5h4a5 5 0 015 5v1M16 5a3.5 3.5 0 010 6.5m2 3a5 5 0 014 5.5"/></symbol>
+<symbol id="i-data" viewBox="0 0 24 24"><ellipse cx="12" cy="5.5" rx="8" ry="3.5"/><path d="M4 5.5v13c0 4.6 16 4.6 16 0v-13M4 12c0 4.5 16 4.5 16 0"/></symbol>
+<symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/></symbol>
+<symbol id="i-reload" viewBox="0 0 24 24"><path d="M20 4v6h-6M4 20v-6h6M20 10a8.3 8.3 0 00-15-3m-1 7a8.3 8.3 0 0015 3"/></symbol>
+<symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.6"/><rect x="14" y="3" width="7" height="7" rx="1.6"/><rect x="3" y="14" width="7" height="7" rx="1.6"/><rect x="14" y="14" width="7" height="7" rx="1.6"/></symbol>
+</defs></svg>
+<header><div class="wrap bar">
+<a class="brand" href="./"><img src="assets/radar.svg" alt="" width="36" height="36">Opportunity Radar</a>
+<nav><button id="about" class="plain">How it works</button><button id="saved" aria-pressed="false"><svg><use href="#i-save"/></svg>Saved <span id="savedN">0</span></button><button id="theme" aria-label="Switch colour theme"><svg><use href="#i-moon"/></svg></button></nav>
+</div></header>
+<div class="hero"><div class="wrap">
+<div class="intro"><button class="pulse plain" id="health"><i></i><span id="fresh">Checking feed</span></button>
+<h1>Find your next <em>client.</em></h1>
+<p>Free project leads for AI, automation and web agencies.</p></div>
+</div></div>
+<main class="wrap">
+<div class="search" role="search">
+<label class="query"><svg><use href="#i-search"/></svg><input id="q" type="search" aria-label="Search leads" placeholder="Search leads, skills or tools…" autocomplete="off"><kbd>/</kbd></label>
+<label class="select category"><svg><use href="#i-grid"/></svg><span id="selectedCat">All categories</span><svg class="chev"><use href="#i-down"/></svg><select aria-label="Category" id="category"><option value="">All categories</option></select></label>
+<button id="filters"><svg><use href="#i-tune"/></svg>Filters<span id="fnum" hidden></span></button></div>
+<div id="notice" hidden></div>
+<div class="toolbar"><nav id="lanes" aria-label="Lead type"></nav>
+<label class="select order"><svg><use href="#i-sort"/></svg><span id="selectedSort">Recommended</span><svg class="chev"><use href="#i-down"/></svg><select id="sort" aria-label="Sort leads"><option value="mix">Recommended</option><option value="new">Newest first</option><option value="score">Best match</option><option value="budget">Highest budget</option><option value="few">Fewest bids</option></select></label></div>
+<div id="active"></div>
+<div id="count" class="sr" aria-live="polite"></div>
+<section id="list" aria-label="Project requests"></section>
+<button id="more" hidden>Show more leads</button>
+<footer><span>Opportunity Radar &nbsp;·&nbsp; Free for everyone</span><div><button id="aboutFooter">How it works</button><button id="sources">Sources</button><a href="feed.xml">RSS</a><a href="feed.json">JSON</a></div></footer>
 </main>
+<dialog id="panel" aria-labelledby="panelTitle"><div class="dhead"><h2 id="panelTitle">Filters</h2><button aria-label="Close" class="close"><svg><use href="#i-x"/></svg></button></div><div id="contents"></div></dialog>
+<template id="filterForm"><form>
+<label>Posted within<select name="h"><option value="336">Last 14 days</option><option value="168">Last 7 days</option><option value="72">Last 3 days</option><option value="24">Last 24 hours</option><option value="6">Last 6 hours</option></select></label>
+<label>Client location<select name="region"><option value="">All locations</option><option>UK</option><option>US</option><option>Australia</option><option>Canada</option><option>Ireland</option><option>New Zealand</option><option value="unknown">Not stated</option></select></label>
+<label>Source<select name="source"><option value="">All sources</option></select></label>
+<label>Pricing<select name="type"><option value="">Any pricing</option><option value="fixed">Project budget</option><option value="hourly">Hourly rate</option><option value="unknown">No figure given</option></select></label>
+<label class="tick"><input name="serious" type="checkbox">Hide projects below US$250</label>
+<p class="hint">Uses the upper end of a budget range. Hourly rates and unknown budgets stay visible.</p>
+<label class="tick"><input name="budget" type="checkbox">Only leads with a price</label>
+<label class="tick"><input name="local" type="checkbox">Small business mentions</label>
+<div class="actions"><button type="button" class="plain reset">Reset filters</button><button type="submit" class="primary">Show results</button></div>
+</form></template>
+<template id="explain">
+<p>Find businesses asking for websites, AI agents, CRM help and workflow automation. Browse for free, then contact the client through the original listing.</p>
+<h3>Where the work comes from</h3>
+<p>Direct requests come from community posts and project boards. Marketplaces involve bidding and may charge fees. Public tenders have their own eligibility rules.</p>
+<h3>How we choose leads</h3>
+<p>Python rules check the brief, buyer language and project type. Recommended mixes recent requests from different sources. Newest first shows the timeline. The $250 filter uses approximate US dollars.</p>
+<p>We target six English-speaking markets. Community locations may be missing or inferred. Confirm location, budget and availability before applying. Never pay a client for access to work.</p>
+<h3>No account needed</h3>
+<p>Saved leads and theme preferences stay in this browser. No AI credits, ads or tracking. Listings leave the feed after 14 days.</p>
+<button class="primary viewSources">Check sources</button>
+</template>
+<div id="toast" role="status" hidden></div>
 <script>
 const data=/*PAYLOAD*/;
-const $=id=>document.getElementById(id),m=data.meta,now=Date.now();
-const H=3600e3,WINDOWS=[[24,'Last 24 hours'],[72,'Last 3 days'],[168,'Last 7 days'],[m.window_days*24,'Last '+m.window_days+' days']];
-const CATS=['Websites','Chatbots & voice agents','Workflow automation','CRM & sales','AI agents & integrations','Lead gen & scraping','Documents & data'];
-const FLAGS=['serious','budget','direct'];
-const state={q:'',win:m.window_days*24,sort:'new',cat:'',serious:m.min_budget>0,budget:false,direct:false,shown:40};
-function el(parent,tag,text,cls){const e=document.createElement(tag);if(text)e.textContent=text;if(cls)e.className=cls;parent.appendChild(e);return e}
-function ago(t){const h=(now-new Date(t))/H;if(h<1)return Math.max(1,Math.round(h*60))+' min ago';if(h<48)return Math.round(h)+' h ago';return Math.round(h/24)+' days ago'}
-document.title=m.title;$('title').textContent=m.title;$('tagline').textContent=m.tagline;
-const age=(now-new Date(m.generated))/H;
-$('fresh').textContent='Updated '+ago(m.generated);
-$('total').textContent=m.count+' open leads';
-const okSources=m.sources.filter(s=>s.ok).length;
-$('health').textContent=okSources+' of '+m.sources.length+' sources responding';
-for(const s of m.sources){const li=el($('sources'),'li','');el(li,'span','','dot'+(s.ok?'':' off'));li.append(s.name+(s.ok===s.total?'':' · '+s.ok+' of '+s.total+' queries OK'))}
-if(age>3){$('stale').hidden=false;$('stale').textContent='This snapshot is '+ago(m.generated).replace(' ago','')+' old. The updater may be paused; listings may have closed.'}
-else if(!okSources){$('stale').hidden=false;$('stale').textContent='No sources responded on the last update. Showing the most recent listings we have.'}
-// Read filters from the address so a view can be shared.
-const hash=new URLSearchParams(location.hash.slice(1));
-if(hash.has('q'))state.q=hash.get('q');if(CATS.includes(hash.get('cat')))state.cat=hash.get('cat');
-if(['score','budget'].includes(hash.get('sort')))state.sort=hash.get('sort');if(+hash.get('h'))state.win=+hash.get('h');
-for(const k of ['budget','direct'])state[k]=hash.get(k)==='1';if(hash.get('all')==='1')state.serious=false;
-$('seriousLabel').textContent='Hide jobs under $'+m.min_budget;if(!m.min_budget)$('serious').parentNode.hidden=true;
-for(const [h,label] of WINDOWS){if(h>m.window_days*24)continue;const o=el($('window'),'option',label);o.value=h}
-if(![...$('window').options].some(o=>+o.value===state.win))state.win=m.window_days*24;
-$('window').value=state.win;$('sort').value=state.sort;$('q').value=state.q;
-for(const k of FLAGS)$(k).checked=state[k];
-const counts={};for(const p of data.items)for(const c of p.categories)counts[c]=(counts[c]||0)+1;
-const small=p=>p.budget_usd!=null&&p.budget_usd<m.min_budget;
-for(const c of ['',...CATS.filter(c=>counts[c])]){const b=el($('cats'),'button',(c||'All')+(c?' '+(counts[c]||0):''),'chip');b.dataset.cat=c;b.onclick=()=>{state.cat=c;update()}}
-function match(p){
- if(now-new Date(p.published)>state.win*H)return false;
- if(state.cat&&!p.categories.includes(state.cat))return false;
- if(state.serious&&small(p))return false;
- if(state.budget&&!p.amounts.length)return false;
- if(state.direct&&p.marketplace)return false;
- if(state.q){const t=[p.title,p.excerpt,p.source,p.categories.join(' '),p.tools.join(' '),p.amounts.join(' ')].join(' ').toLowerCase();if(!state.q.toLowerCase().split(/\s+/).every(w=>t.includes(w)))return false}
- return true}
-function card(p){
- const a=el($('list'),'article',''),meta=el(a,'div','','meta');
- el(meta,'span',p.source+' · '+ago(p.published)+(p.replies==null?'':' · '+p.replies+(p.marketplace?(p.replies===1?' bid':' bids'):(p.replies===1?' reply':' replies'))));
- el(meta,'span',p.categories.join(' · '));
- const h=el(a,'h2',''),link=el(h,'a',p.title);
- if(/^https:\/\//.test(p.url)){link.href=p.url;link.target='_blank';link.rel='noopener noreferrer nofollow'}
- el(a,'p',p.excerpt,'excerpt');
- const pills=el(a,'div','','pills');
- for(const x of p.amounts)el(pills,'span',x,'pill money');
- for(const x of p.badges.filter(b=>b!=='Budget stated'))el(pills,'span',x,'pill good');
- for(const x of p.tools)el(pills,'span',x,'pill');
- for(const x of p.cautions)el(pills,'span',x,'pill warn');
-}
-function update(){
- const h=new URLSearchParams();
- if(state.q)h.set('q',state.q);if(state.cat)h.set('cat',state.cat);if(state.sort!=='new')h.set('sort',state.sort);
- if(state.win!==m.window_days*24)h.set('h',state.win);for(const k of ['budget','direct'])if(state[k])h.set(k,'1');if(!state.serious&&m.min_budget)h.set('all','1');
- history.replaceState(null,'',h.toString()?'#'+h:location.pathname+location.search);
- for(const b of $('cats').children)b.setAttribute('aria-pressed',b.dataset.cat===state.cat);
- let rows=data.items.filter(match);
- const newer=(a,b)=>b.published>a.published?1:-1;
- rows.sort(state.sort==='score'?(a,b)=>b.score-a.score||newer(a,b):state.sort==='budget'?(a,b)=>(b.budget_usd||0)-(a.budget_usd||0)||newer(a,b):newer);
- $('list').replaceChildren();
- rows.slice(0,state.shown).forEach(card);
- $('count').textContent=rows.length?rows.length+(rows.length===1?' lead':' leads')+' match':'';
- if(!rows.length)el($('list'),'p',data.items.length?'Nothing matches these filters. Try a wider time range or clear the search.':'No leads yet. The next update will add any new requests.','empty');
- $('more').hidden=rows.length<=state.shown;
-}
-let timer;$('q').oninput=e=>{clearTimeout(timer);timer=setTimeout(()=>{state.q=e.target.value.trim();state.shown=40;update()},120)};
-$('window').onchange=e=>{state.win=+e.target.value;state.shown=40;update()};
-$('sort').onchange=e=>{state.sort=e.target.value;update()};
-for(const k of FLAGS)$(k).onchange=e=>{state[k]=e.target.checked;state.shown=40;update()};
-$('more').onclick=()=>{state.shown+=40;update()};
-update();
+/*APPLICATION*/
 </script>
 </body>
 </html>

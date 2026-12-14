@@ -8,6 +8,7 @@ on:
     paths:
       - '*.py'
       - 'site.html'
+      - 'assets/**'
       - 'settings.json'
       - '.github/workflows/update.yml'
   workflow_dispatch:

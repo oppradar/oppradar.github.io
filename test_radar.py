@@ -170,6 +170,79 @@ class Workflow(unittest.TestCase):
         c=contextlib.redirect_stdout(io.StringIO())
         c.__enter__()
         self.addCleanup(c.__exit__,None,None,None)
+    def test_deliverable_over_keywords(self):
+        src=dict(name='Board',kind='rss',buyer_board=True)
+        for title,body in (
+            ('Need 100 bad Google reviews', 'Use automated tools for a website. Budget $750'),
+            ('50 five-star reviews needed', 'I need a chatbot to generate ratings. Budget $400'),
+            ('Manual Photoshop edit', 'No AI tools, images for my website. Budget $500'),
+            ('Translate from English to French', 'I need a human translator for our website. $900'),
+            ('Photo retouching for a Shopify shop','I need website images without AI. $500'),
+            ('Automate machine assembly','I need conveyor controls and automation. $800'),
+            ('Virtual assistant for our CRM','Hiring someone for data entry, $450'),
+            ('Reseller wanted','Resell our AI chatbot to website owners. $600'),
+            ('New job opening: CRM administrator','Join our team and manage workflows, $900'),
+            ('Write my article','Need help editing. Do not use ChatGPT. $600')):
+            with self.subTest(title=title):
+                self.assertIsNone(rank.assess(rank.normal(dict(row(title),text=body),src),NOW,CFG))
+        for title in ('I need someone to automate translation workflow in n8n for $700',
+                      'Build an AI chatbot to handle negative reviews on our website for $950',
+                      'I need a developer to build a CRM integration for my shop for $800',
+                      'Can anyone recommend a web developer to build my website and set up SEO?'):
+            self.assertIsNotNone(rank.assess(rank.normal(row(title),src),NOW,CFG),title)
+    def test_direct_request_with_replies(self):
+        src=dict(kind='bluesky',name='Bluesky')
+        for text in ("I'm looking for a human web designer to make a new design for our site, please reach out!",
+                     "Working on a small project. Anyone got a web developer they’d recommend?"):
+            item=rank.assess(rank.normal(dict(row(text,age=100),replies=14),src),NOW,CFG)
+            self.assertIn('Websites',item['skills'])
+            self.assertIn('busy thread',item['checks'])
+        self.assertIsNone(rank.assess(rank.normal(row("Need a website? We build fast websites for businesses. Book a free call."),src),NOW,CFG))
+    def test_tender_scope_and_expiry(self):
+        src=dict(kind='tenders',name='Contracts Finder',buyer_board=True)
+        t=dict(id='1',status='active',title='Customer relationship management platform',
+               procurementMethod='open',suitability=dict(sme=True),value=dict(amount=30000,currency='GBP'),
+               tenderPeriod=dict(endDate=sources.iso(NOW+100)),
+               documents=[dict(documentType='tenderNotice',url='https://www.contractsfinder.service.gov.uk/Notice/123')])
+        def parsed(**kw):
+            obj=dict(releases=[dict(tender=dict(t,**kw),date=sources.iso(NOW))])
+            return [rank.normal(r,src) for r in sources.parse(src,json.dumps(obj))]
+        open_post=parsed()[0]
+        self.assertEqual(rank.assess(open_post,NOW,CFG)['amount_mentions'],['£30,000'])
+        self.assertIsNone(rank.assess(open_post,NOW+101,CFG))
+        self.assertFalse(parsed(title='School meals'))
+        self.assertFalse(parsed(documents=[]))
+        for bad in (dict(status='cancelled'),dict(procurementMethod='limited'),dict(suitability={})):
+            self.assertIsNone(rank.assess(parsed(**bad)[0],NOW,CFG))
+    def test_external_market_budget(self):
+        title='Build a WordPress website for my clinic'
+        source=dict(kind='freelancer',name='Freelancer.com',buyer_board=True)
+        r=dict(row(title),text='Need a website, mentions $3 for an add-on. '+('We need a page for our new service. '*200),
+               client_market='Canada',client_budget='Budget: $250 - $750 CAD',currency='CAD')
+        p=rank.assess(rank.normal(r,source),NOW,CFG)
+        self.assertEqual(p['countries'],['Canada'])
+        self.assertEqual(p['amount_mentions'],['$250 - $750'])
+        self.assertEqual(publish.budget_usd(p['amount_mentions'],p['currency']),548)
+        self.assertIsNone(publish.budget_usd(['$50/hr'],'USD'))
+        self.assertIsNone(rank.assess(rank.normal(dict(r,client_market=''),source),NOW,CFG))
+    def test_forum_waits_for_body_and_checks_region(self):
+        src=dict(kind='forum',name='n8n',buyer_board=True)
+        request=row('Hiring a remote n8n automation developer')
+        for body in ('','Location is remote, India only. We need a workflow built.'):
+            self.assertIsNone(rank.assess(rank.normal(dict(request,text=body),src),NOW,CFG))
+        request.update(text='We need a new n8n workflow built for our small team in Canada.',detailed=True)
+        self.assertEqual(rank.assess(rank.normal(request,src),NOW,CFG)['countries'],['Canada'])
+    def test_only_job_board_rss(self):
+        xml=b'<rss><channel>'+b''.join(b'<item><title>Help with CRM</title><link>https://example.org/'+folder+b'/post</link></item>' for folder in (b'jobs-board-16',b'questions'))+b'</channel></rss>'
+        self.assertEqual(len(list(sources.parse(dict(kind='rss',include_path='/jobs-board-16/'),xml))),1)
+    def test_schedule_jitter_and_backoff(self):
+        cfg=dict(CFG,sources=[dict(kind='hn',name='HN',minutes=15)])
+        with patch('sources.fetch',return_value=(b'{"hits":[]}', 'a')) as fetch:
+            for offset in (0,810,885): radar.collect(self.db,cfg,NOW+offset)
+            self.assertEqual(fetch.call_count,2)
+            self.db.execute("update feeds set failures=1,due=?",(NOW+1790,))
+            radar.collect(self.db,cfg,NOW+1780)
+            self.assertEqual(fetch.call_count,2)
     def test_repeat_dismiss(self):
         radar.ingest(self.db,[row()]*3,None,NOW,CFG)
         self.assertEqual(len(radar.ranked(self.db,CFG,NOW)),1)
@@ -220,6 +293,10 @@ class Workflow(unittest.TestCase):
         radar.report(self.db,self.root,CFG,NOW,site=site)
         html=(site/'index.html').read_text()
         self.assertEqual(html.count('</script>'),1)
+        self.assertNotIn('/*APPLICATION*/',html)
+        self.assertNotIn('/*PAYLOAD*/',html)
+        for name in ('board.css','horizon.jpg','dm.woff2','italic.woff2','radar.svg'):
+            self.assertTrue((site/'assets'/name).is_file())
         items=json.loads((site/'feed.json').read_text())['items']
         self.assertEqual(sum('github.com' in p['url'] for p in items),CFG['site']['per_repo'])
         self.assertNotIn('stage',items[0])

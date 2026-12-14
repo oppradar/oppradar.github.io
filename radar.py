@@ -81,8 +81,8 @@ def enrich(s,rows,now,known):
     host=urlsplit(s['url']).netloc
     attempts=0
     for r in sorted(rows,key=lambda row:row['published'],reverse=True):
-        if attempts>=3: break
-        if r['url'] in known or r.get('inactive') or epoch(r['published'])<now-48*3600:
+        if attempts>=4: break
+        if r['url'] in known or r.get('inactive') or epoch(r['published'])<now-14*86400:
             continue
         ident=r['url'].rsplit('/',1)[-1]
         if not re.fullmatch('[0-9]+',ident): continue
@@ -107,7 +107,7 @@ def fetch_group(group,now,known):
         try:
             data,tag=sources.fetch(url,last.get('etag',''))
             rows=list(sources.parse(s,data))
-            if s['kind']=='forum':
+            if s['kind']=='forum' and not s.get('no_enrich'):
                 detail_error=enrich(s,rows,now,known)
                 if detail_error:
                     last['detail_error']=detail_error
@@ -124,7 +124,12 @@ def collect(db,cfg,now):
     groups=defaultdict(list)
     for name,s,url in sources.jobs(cfg,now):
         last=dict(db.execute('SELECT * FROM feeds WHERE name=?',(name,)).fetchone() or {})
-        if last.get('due',0)<=now:
+        # A few seconds' launch jitter must not turn a 15-minute feed into a 30-minute one.
+        # Keep error backoff intact even on a fresh deployment.
+        due = last.get('due',0)
+        if last and not last['failures'] and 'topic details unavailable' not in last['message']:
+            due=min(due,last['checked']+int(s['minutes']*60))-60
+        if due<=now:
             groups[urlsplit(url).netloc].append((name,s,url,last))
     known={p['url'] for p in (json.loads(r[0]) for r in db.execute("SELECT data FROM posts")) if p.get('detailed')}
     with futures.ThreadPoolExecutor(max_workers=6) as pool:
@@ -187,6 +192,10 @@ def ranked(db,cfg,now):
         p=json.loads(r['data'])
         if p['source'] in off:
             continue  # stored before its source was switched off
+        source=next((x for x in cfg['sources'] if x['name']==p['source']),None)
+        if source:
+            p['require']=source.get('require')
+            p['board']=source.get('buyer_board',False)
         item=assess(p,now,cfg)
         if item:
             item.update(stage=r['stage'],first_seen=iso(r['first_seen']))
@@ -259,7 +268,8 @@ def step(args,folder,cfg):
             site=args.out.resolve() if args.command=='site' else (folder/'site' if demo else None)
             healthy=report(db,folder,cfg,now,errors,demo,site)
             if args.command=='site':
-                return 0  # Publish even during an outage. The page shows source health and data age.
+                # Keep the previous public deployment if the scan failed completely.
+                return 0 if healthy or not cfg['sources'] else 2
             return 2 if errors or (args.command in ('scan','watch') and not healthy) else 0
         finally:
             db.close()

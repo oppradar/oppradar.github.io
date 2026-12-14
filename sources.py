@@ -49,7 +49,10 @@ def jobs(cfg,now):
             continue  # off until approved Reddit API keys are configured
         for phrase in s.get('queries',['']):
             kind = s['kind']
-            if kind == 'github':
+            if kind == 'tenders':
+                endpoint = 'https://www.contractsfinder.service.gov.uk/Published/Notices/OCDS/Search?' + url.urlencode(dict(
+                    publishedFrom=since[:-1],publishedTo=iso(now)[:-1],stages='tender',limit=100))
+            elif kind == 'github':
                 endpoint = 'https://api.github.com/search/issues?' + url.urlencode(dict(
                     q='is:issue is:open no:assignee created:>='+since[:10]+' '+phrase,
                     sort='created',order='desc',per_page=100))
@@ -140,10 +143,32 @@ def rss(data):
 def parse(s,data):
     kind=s['kind']
     if kind=='rss':
-        yield from rss(data)
+        for row in rss(data):
+            if s.get('include_path') and not url.urlsplit(row.get('url') or '').path.startswith(s['include_path']):
+                continue
+            yield row
         return
     obj=json.loads(data)
-    if kind=='forum':
+    if kind=='tenders':
+        seen=set()
+        for release in sorted(obj['releases'],key=lambda r:r.get('date',''),reverse=True):
+            t=release.get('tender') or {}
+            ident=t.get('id') or release.get('ocid')
+            if not ident or ident in seen:
+                continue
+            seen.add(ident)
+            if not re.search(r'\b(?:website|web design|web development|web portal|crm|chatbot|voice assistant|workflow automation|digital forms?|customer relationship management)\b',t.get('title',''),re.I):
+                continue
+            link=next((d['url'] for d in t.get('documents',[]) if d.get('documentType')=='tenderNotice' and
+                      d.get('url','').startswith('https://www.contractsfinder.service.gov.uk/Notice/')),None)
+            end=(t.get('tenderPeriod') or {}).get('endDate')
+            if not link or not end: continue
+            value=t.get('value') or {}
+            budget=('£'+format(value['amount'],',.0f')) if value.get('currency')=='GBP' and value.get('amount',0)>0 else ''
+            eligible=(t.get('suitability') or {}).get('sme') is True and t.get('procurementMethod')=='open'
+            yield dict(title=t['title'],text=t.get('description',''),url=link,published=t.get('datePublished') or release['date'],
+                       inactive=not eligible or t.get('status')!='active',deadline=end,client_budget=budget,currency='GBP',client_market='United Kingdom')
+    elif kind=='forum':
         root='https://'+url.urlsplit(s['url']).netloc
         for t in obj['topic_list']['topics']:
             if any(t.get(k) for k in ('archived','pinned','has_accepted_answer')) or t.get('visible') is False:
@@ -187,6 +212,7 @@ def parse(s,data):
             where=', '.join(x for x in (owner.get('city'),country) if x)
             yield dict(title=t['title'],text=' '.join(x for x in (t.get('description') or t.get('preview_description') or '',budget+'.' if budget else '','Client location: '+where+'.' if where else '') if x),
                        published=t['time_submitted'],url='https://www.freelancer.com/projects/'+t['seo_url'],
+                       client_market=country, client_budget=budget, currency=code,
                        replies=(t.get('bid_stats') or {}).get('bid_count'))
     elif kind=='reddit':
         for child in obj['data']['children']:

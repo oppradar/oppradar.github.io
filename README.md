@@ -1,30 +1,23 @@
 # Opportunity Radar
 
-A free public website of client leads for AI and automation agencies in English-speaking markets: small businesses and people in the US, UK, Canada, Australia, New Zealand and Ireland asking for a website, an AI receptionist or chatbot, a CRM or GoHighLevel setup, or a workflow automated. Python scripts run on GitHub Actions every 15 minutes, read public sources, keep the requests and publish a static page at https://oppradar.github.io. No AI models are called, so there are no AI credits to spend. Visitors need no account. There is no server, database host, cookie or tracker.
+[Opportunity Radar](https://oppradar.github.io/) is a free, searchable feed of client requests for AI, automation and web agencies. It targets the UK, US, Canada, Australia, New Zealand and Ireland. The collector uses the Python standard library. No model calls, AI credits, sign-in, tracking scripts or client submissions.
 
 ## Public site
 
-What gets published, in the public folder:
+- The HTML embeds the latest feed and uses local artwork, fonts and icons from assets/. Keep this directory alongside index.html. The DM Sans and Newsreader licences are included.
+- Recommended mixes sources and service types. Newest first is chronological. Direct, Marketplaces and Tenders have separate views. Search and filters are shareable in the URL. Saved IDs and theme preferences stay in local storage.
+- feed.json includes all accepted rows before the optional budget filter. feed.xml is an Atom feed of the latest 60. Only excerpts are published. Follow the original link to confirm availability and terms.
+- Listings expire after 14 days. Tenders also expire at their closing date. Some sources do not report when a project fills. The source status panel reports the last check of each group and the number of listings contributed.
 
-* index.html: the page, with search, use-case categories, time window, sort (newest, best leads, biggest budget) and filters (hide small jobs, budget stated, direct requests only). Filters are kept in the address so a view can be shared.
-* feed.xml: an Atom feed of the newest 60 listings, for RSS readers.
-* feed.json: every listing, for anyone who wants to build on it.
+### Deployment and timing
 
-Each lead has a title, a short excerpt, use-case categories, tools mentioned, budget, signals and cautions, and a link to the original post. Author names are not republished. Listings older than 14 days drop off.
+Enable GitHub Pages with GitHub Actions as the source. Run Update feed once on main. For a custom domain set the SITE_URL repository variable. Keep local inputs, private notes and the SQLite database out of Git.
 
-### Deploy it (one time, free)
+Update feed runs on production changes and targets minutes 06, 21, 36 and 51 UTC. It tests the code, restores the SQLite cache, checks due sources and publishes the static site. Collection honours per-source cooldowns and server retry instructions. A fully failed scan leaves the last successful deployment intact. Check the Actions log for failed queries. A lost cache rebuilds from available results.
 
-1. Create a public GitHub repository and push this folder to it. The .gitignore keeps data/, public/, GROK.md and Preview.html out of the repository. Public repositories get free Actions minutes and free Pages hosting.
-2. In the repository, open Settings, then Pages, and set Source to GitHub Actions.
-3. Open the Actions tab, choose Update feed and click Run workflow. The site appears at https://YOUR-NAME.github.io/REPO-NAME/ after the first run.
+On oppradar/oppradar.github.io, Feed watchdog also checks for missed runs. The radar-interval environment has a 15-minute wait timer and no secrets. Each job waits before it gets a runner, checks the age of recent builds, dispatches a missing update and queues one successor. A shared concurrency group serialises the checks. The watchdog does not check out code. To start it manually, run Feed watchdog on main. To pause both mechanisms, disable both workflows and cancel pending runs. The timer guard stops a chain if a job starts too early.
 
-The workflow in .github/workflows/update.yml then runs every 15 minutes. It runs the tests, restores the previous SQLite store from the Actions cache, collects new posts, and deploys the site. The cache keeps listings and per-source cooldowns between runs. If the cache is evicted, the next run starts fresh and rebuilds over the following hours. The workflow uses the token GitHub provides to every run for GitHub's search API. You add no secrets.
-
-Things to know:
-
-* GitHub may start scheduled runs late during busy periods.
-* GitHub turns off scheduled workflows in a public repository after 60 days with no commits. Push any commit, or re-enable the workflow in the Actions tab, to resume it. The page shows a warning when its data is more than three hours old.
-* For a custom domain, set it in Settings > Pages and add a repository variable named SITE_URL with the full address, so the feed links use it.
+GitHub may queue or delay runs. The target is approximate. Visible tabs check for a newer feed every minute and on return. After 35 minutes without a successful source check the site warns visitors.
 
 ### Preview locally
 
@@ -36,20 +29,19 @@ Open the file in a browser. The page works offline because the listings are embe
 
 ### Focus and quality filters
 
-A post is kept only when someone wants to pay for work and the post matches at least one automation use case. These are the page's categories: Chatbots & voice agents, Workflow automation, CRM & sales, AI agents & integrations, Lead gen & scraping, and Documents & data. Manual services are dropped unless the post asks to automate them: data entry, virtual assistants, appointment setters, cold calling, video editing, design, AI-training panels. So are sellers advertising themselves, salaried or full-time roles, internships, unpaid or equity-only work, closed posts and risky requests.
+Rules check both the buyer's request and the work being commissioned. Filtering targets seller advertising, review manipulation, unrelated manual work, hardware, employment adverts and closed or unpaid projects. A keyword mentioned in a prohibition or skills footer is insufficient. Community recommendations can qualify without an explicit budget. Some requests and locations remain ambiguous.
 
 Each lead shows the tools it mentions (n8n, Make, Zapier, GoHighLevel, HubSpot, OpenAI, Vapi, WhatsApp and others), its stated budget, and whether it is a direct request from a community board or a marketplace post that means bidding and fees. By default the page hides jobs whose stated budget is under about $250 (site.min_budget_usd in settings.json). Posts with no stated budget or an hourly rate stay visible. The conversion to dollars is rough and only drives that filter. Cards show the original figures.
 
-Markets: posts must be in English. Freelancer.com projects are kept only when the client's own country is one of the six above. Other posts are dropped when they name another country or quote rupee, peso or similar budgets. A country label appears when a post names one. Small businesses (trades, salons, clinics, restaurants, agents and so on) get a "Small business" label. "Can anyone recommend…" and "we need a new website" posts count as leads even without a budget. On social sources, marketing posts by sellers are dropped.
+Markets: posts must be in English. Freelancer.com projects are kept only when the client's own country is one of the six above. Other posts are dropped when they name another country or quote rupee, peso or similar budgets. A country label appears when a post names one. Small businesses (trades, salons, clinics, restaurants, agents and so on) can be selected with the small business filter. "Can anyone recommend…" and "we need a new website" posts count as leads even without a budget. On social sources, marketing posts by sellers are dropped.
 
 Sources:
 
 * Freelancer.com's official public API, searched for websites, WordPress, Shopify, landing pages, chatbots, AI receptionists, voice and AI agents, automation, n8n, Zapier, Make, GoHighLevel, CRM, HubSpot, API integration, scraping, OpenAI, Google Sheets automation and booking systems.
 * Bluesky search for buyer phrases such as "need a new website" and "looking for a web designer". No login needed.
-* The Make, n8n, Bubble and UiPath hire boards, and Mastodon #hiring, #fedihire and #freelance.
-* Reddit, built in but off until Reddit approves API access. See "Reddit" below.
-
-Not covered: X needs its paid API ($0.005 per post read, with a spending cap); it can be added later. LinkedIn and Facebook groups offer no permitted automated access. GitHub bounties, Hacker News, WordPress jobs, Streamlit and the AI-training feed are switched off in settings.json.
+* Community boards and feeds including n8n, Make, Bubble, UiPath, Airtable, Zapier, WeWeb, Ghost, Shopify, Webflow, WordPress, Hacker News and Mastodon.
+* UK Contracts Finder open notices marked suitable for SMEs, with matching titles and future deadlines. Applicants should verify framework restrictions. Contains public sector information licensed under the [Open Government Licence v3.0](https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/).
+* Reddit remains off pending approved access. X, LinkedIn and Facebook are outside the public feed.
 
 ### Reddit
 
@@ -95,7 +87,7 @@ Scores are sorting aids. The basic 15 points increase with recency (up to 19), r
 
 The default schedule checks the sources listed under Public site. Only the latest result page per query is read. Search access varies. Public endpoints may throttle, block unauthenticated requests or change shape. No bypasses are attempted. Three recent new forum topics per board can get their original text fetched in each scan. Posts without full details may only show a preview. n8n locks replies on hiring posts, so use the application instructions in the original listing.
 
-The monitor checks the inbox and schedule roughly once a minute. Feeds run every 5 to 30 minutes or less often on errors. It honours Retry-After and saves cooldowns in SQLite. Use settings.json to adjust queries, age windows or thresholds. Set enabled to false on a source to disable it. Add a permitted RSS or Atom feed with a distinct name, for example:
+The monitor checks the inbox and schedule roughly once a minute. Feeds run every 5 to 60 minutes or less often on errors. It honours Retry-After and saves cooldowns in SQLite. Use settings.json to adjust queries, age windows or thresholds. Set enabled to false on a source to disable it. Add a permitted RSS or Atom feed with a distinct name, for example:
 
     {"name":"My alerts","kind":"rss","url":"https://example.org/jobs.xml","minutes":30}
 

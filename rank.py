@@ -6,17 +6,17 @@ from sources import clean, canonical, epoch, iso
 # What the client wants automated. A post must match at least one to appear.
 SKILLS={
     'Chatbots & voice agents':r'chat ?bots?|ai (?:chat|support|receptionist|phone|calling|sales) ?(?:agent|assistant|bot)?s?|voice (?:agents?|ai|bots?|assistant)|vapi|retell|bland\.ai|whatsapp (?:bot|automation|ai|chatbot)|customer (?:support|service) (?:bot|ai|automation)|conversational ai|chatbase|botpress|voiceflow|manychat|ai assistant',
-    'Workflow automation':r'automat\w+|n8n|make\.com|integromat|zapier|power automate|rpa|uipath|pipedream|activepieces|apps script|webhooks?|api integrations?|integrat\w+ (?:with|between|our|my)|sync\w* (?:data|between)',
-    'CRM & sales':r'crm|hubspot|salesforce|gohighlevel|go ?high ?level|ghl|pipedrive|zoho|close\.io|follow.up (?:emails?|sequences?|automation)|lead (?:nurtur\w*|routing|follow.up)|booking (?:system|automation|bot)|appointment (?:booking|scheduling) (?:system|automation|bot)|email (?:sequences?|automation)|outreach automation|calendly',
+    'Workflow automation':r'automat(?:e|es|ed|ing|ion|ions)|airtable|bubble\.io|weweb|activepieces|n8n|make\.com|integromat|zapier|power automate|rpa|uipath|pipedream|activepieces|apps script|webhooks?|api integrations?|integrat\w+ (?:with|between|our|my)|sync\w* (?:data|between)',
+    'CRM & sales':r'customer relationship management|crm|hubspot|salesforce|gohighlevel|go ?high ?level|ghl|pipedrive|zoho|close\.io|follow.up (?:emails?|sequences?|automation)|lead (?:nurtur\w*|routing|follow.up)|booking (?:system|automation|bot)|appointment (?:booking|scheduling) (?:system|automation|bot)|email (?:sequences?|automation)|outreach automation|calendly',
     'AI agents & integrations':r'ai agents?|agentic|llms?|gpt\S*|openai|chatgpt|claude|anthropic|gemini|langchain|langgraph|llamaindex|crewai|rag|retrieval.augmented|knowledge base|vector (?:database|db|store)s?|embeddings?|fine.tun\w*|mcp|custom gpts?|ai (?:integration|automation|workflow|tool|solution|app|feature|system|model|development)s?|generative ai|gen ?ai',
     'Lead gen & scraping':r'scrap\w+|crawl\w+|lead (?:scrap\w*|discovery|enrichment|generation (?:tool|system|automation|bot))|enrich\w*|apollo\.io|clay\.com|phantombuster|linkedin automation|prospect\w* automation',
-    'Websites':r'web ?sites?|landing pages?|web ?designers?|web design|wordpress|shopify|squarespace|wix|webflow|online booking|booking page|online store|ecommerce site',
+    'Websites':r'web portals?|web ?sites?|landing pages?|web ?designers?|web design|web developers?|wordpress|shopify|squarespace|wix|webflow|woocommerce|online booking|booking page|online store|ecommerce site',
     'Documents & data':r'(?:pdf|invoice|receipt|document|contract|form)s? (?:extract\w*|pars\w*|processing|automation|reader)|ocr|data extraction|report(?:ing)? automation|automated reports?|dashboard automation|spreadsheet automation|google sheets? automation'
 }
 MANUAL=r'\b(?:data entry|retyp\w*|copy[ -]paste|virtual assistant|cold call\w*|telemarket\w*|appointment setters?|sales reps?|setters?|ugc|voice ?over|voice actors?|video edit\w*|logo|graphic design\w*|ai training|conversation partner|annotat\w+|data labell?ing|promo video|video (?:production|creation)|animation)\b'
-HARDWARE=r'\b(?:plc|scada|arduino|microcontroller\w*|cnc|firmware|pcb|embedded|electrical engineering|robotics?|3d print\w*|led (?:lights?|strips?|display|matrix|crown)|raspberry pi)\b'
+HARDWARE=r'\b(?:plc|scada|arduino|microcontroller\w*|cnc|firmware|pcb|embedded (?:systems?|code|hardware|devices?)|electrical engineering|robotics?|3d print\w*|led (?:lights?|strips?|display|matrix|crown)|raspberry pi)\b'
 # Small businesses asking for recommendations are leads too, even without a budget.
-ASK=r"\b(?:(?:can|could) (?:anyone|someone|you) recommend|any (?:recommendations?|suggestions?) for|does anyone know (?:a|an|of|any)|who do (?:you|y.all) (?:use|recommend) for|recommend (?:a|an|me|someone|any) (?:good |decent |reliable |local )?(?:web|website|developer|designer|agency|ai|automation|crm|receptionist|answering|chatbot|freelancer)|(?<!do )(?<!should )(?:i|we|i'm|we're|i am|we are|i've been|we've been) (?:really |urgently |currently )?(?:need|want|looking for|am looking for|are looking for|been looking for) (?:a|an|someone to build (?:a|an|my|our)|someone to (?:make|design|set up|setup|build)) (?:new |simple |basic |professional )?(?:website|web designer|web developer|ai receptionist|virtual receptionist|answering service|chatbot|booking system|crm)|how (?:do|can|should) (?:i|we) automate|is there (?:a|an) (?:tool|app|way|service) to automate)\b"
+ASK=r"\b(?:anyone (?:got|know) (?:a|an) (?:good |local )?(?:web developer|web designer|automation specialist|agency|freelancer) (?:they.d |they |you.d |you )?recommend|(?:can|could) (?:anyone|someone|you) recommend|any (?:recommendations?|suggestions?) for|does anyone know (?:a|an|of|any)|who do (?:you|y.all) (?:use|recommend) for|recommend (?:a|an|me|someone|any) (?:good |decent |reliable |local )?(?:web|website|developer|designer|agency|ai|automation|crm|receptionist|answering|chatbot|freelancer)|(?<!do )(?<!should )(?:i|we|i'm|we're|i am|we are|i've been|we've been) (?:really |urgently |currently )?(?:need|want|looking for|am looking for|are looking for|been looking for) (?:a|an|someone to build (?:a|an|my|our)|someone to (?:make|design|set up|setup|build)) (?:new |simple |basic |professional |human |local |freelance |experienced )?(?:website|web designer|web developer|ai receptionist|virtual receptionist|answering service|chatbot|booking system|crm)|how (?:do|can|should) (?:i|we) automate|is there (?:a|an) (?:tool|app|way|service) to automate)\b"
 PROMO=r"(?:[\"“](?:we|i) (?:need|want)|\b(?:we help|i help (?:small )?business\w*|book a (?:free )?(?:call|consultation|demo)|free (?:audit|consultation|quote|trial|guide)|dm (?:me|us)|link in (?:bio|comments)|we (?:build|design|create|speciali[sz]e in|offer)|our (?:agency|services)|here's why|here is why|why (?:every|your) business)\b)"
 LOCALBIZ=r'\b(?:plumb\w*|electrician\w*|hvac|roof\w*|landscap\w*|lawn care|cleaning (?:business|company|service)|cleaners|salon|barber\w*|dentist\w*|dental|clinic|chiropract\w*|physio\w*|restaurant|caf[eé]|bakery|gym|fitness studio|personal trainer|realtors?|real estate agen\w*|law firm|attorney|solicitors?|accountants?|bookkeep\w*|contractors?|(?<!website )(?<!site )(?<!web )builders?|painters?|handyman|locksmith|mechanic|auto repair|body shop|pest control|daycare|nursery|vets?|veterinar\w*|florist|photographer|tutor\w*|med ?spa|spa|car wash|moving company|removals|pool (?:service|cleaning)|tattoo|yoga studio|church|non-?profit|charity|small business|my (?:business|shop|store|company|practice)|our (?:business|shop|store|company|practice)|family business|local business|trades?(?:man|person|people)?)\b'
 # English-speaking markets only: US, UK, Canada, Australia, New Zealand, Ireland.
@@ -69,18 +69,68 @@ def normal(row,s):
                 source=clean(s['name'])[:64],title=title,text=body,published=iso(stamp),
                 replies=replies,board=s.get('buyer_board',False),secondary=s.get('secondary',False),
                 kind=s['kind'],inactive=bool(row.get('inactive')),detailed=bool(row.get('detailed')),
-                require=s.get('require'),category=s.get('category'))
+                require=s.get('require'),category=s.get('category'),client_market=row.get('client_market'),
+                client_budget=row.get('client_budget'),currency=row.get('currency'),deadline=iso(epoch(row['deadline'])) if row.get('deadline') else None)
+
+# Separate the requested deliverable from contextual mentions and prohibitions.
+MARKET_CODES={'United States':'US','United Kingdom':'UK','Australia':'Australia','Canada':'Canada','Ireland':'Ireland','New Zealand':'New Zealand'}
+REVIEW_FARM=re.compile(r'\b(?:fake|bogus|fraudulent|paid|fabricated|bulk|one.star|five.star|[15].star|negative|bad|positive)\s+(?:google\s+|trustpilot\s+)?reviews?\b')
+REVIEW_ACTION=re.compile(r'\b(?:write|add|submit|give|buy|purchase|post|publish|provide|leave|generate|pay for|need|want)\s+(?:me\s+)?(?:\d+\s+)?(?:new\s+)?(?:fake|bad|good|negative|positive|one.star|five.star|[15].star|paid|bulk|google|trustpilot|yelp)(?:\s+\w+){0,2}\s+reviews?\b')
+UNRELATED=re.compile(r'\b(?:photoshop|photo (?:editing|retouch\w*)|translat(?:or|ion)s?|interpreters?|proofread\w*|english.to.\w+|sales closer|sales representative|appointment setter|virtual assistant (?:for|needed)|(?:tiktok|youtube) videos?|lead list|ai quality analyst|new job opening|manual (?:data|image)|brand ambassador|email deliverability|cold email campaign|growth & sales|marketing setup|ads manager|influencers?|nft marketplace|resell\w*|crypto trading)\b')
+TECH_TASK=re.compile(r'\b(?:api|plugins?|web ?app|integration|workflow|chatbot|voice agent|automation|automate|n8n|zapier|software|dashboard)\b')
+NON_CLIENT=re.compile(r'\b(?:join our team|we are recruiting|open to (?:freelance|new projects)|apply for this (?:position|role)|resell(?:ing|ers?)? (?:our|an?|the)|job opening|job alert|join (?:us|the team) as|seeking employment|candidate must reside|american citizens only|open to work|revenue.shar(?:e|ing)|i offer (?:web|app)|dm for (?:pricing|rates)|agency partners?:)\b')
+PHYSICAL=re.compile(r'\b(?:mechanical design|wash,? rinse|machine assembly|fabricate (?:a|an|the)|industrial machinery|circuit boards?|motorised|motorized|hydraulics?|conveyor|wiring diagram|factory equipment|electromechanical)\b')
+NEGATED=re.compile(r"\b(?:do not|don.t|no|without|avoid|never|must not|cannot)\s+(?:(?:want|use|allow|using|any|need|include)\s+){0,3}(?:ai(?: tools?)?|chatgpt|automated|automation|generative ai|bots?)(?:\s+(?:or|and)\s+(?:ai|automation|automated|chatgpt))?\b")
+SOCIAL_OFFER=re.compile(r'\b(?:you need|need a website\?|why (?:do |does )?(?:you|every)|available now|i can (?:help|build)|i offer|accepting (?:new )?clients|check out my|limited (?:slots|offer)|we provide|our team can|our solution|seeking clients|now booking)\b')
+PROJECT=re.compile(r'\b(?:hire|build|implement|looking for|set ?up|fix|launch|redesign|one.off|scope|consultant|contractor|project|freelanc\w*|recommend|workflow|process automation|need (?:a|an|to|some|help)|my (?:business|company)|our (?:company|business)|fixed.price)\b')
+
+def relevant(head,words,kind):
+    if re.search(r'\b(?:\d+\s+(?:fake |bad |positive |negative |one.star |five.star |[15].star )?(?:google |trustpilot |yelp )?reviews? (?:needed|wanted|required)|review bomb\w*|fake (?:google |trustpilot )?reviews? (?:needed|wanted|required))\b',head):
+        return False
+    if REVIEW_ACTION.search(words) and (REVIEW_FARM.search(words) or re.search(r'\b\d+\s+(?:google|trustpilot|yelp)\s+reviews?',words)):
+        return False
+    if re.search(r'\b(?:build a profitable dropshipping|clothing brand launch|affiliate partners?|wanted sales rep|cold caller|virtual assistant for|mass (?:ratings?|reviews?))\b',head):
+        return False
+    if PHYSICAL.search(words) or NON_CLIENT.search(head) or re.search(r'\b(?:portuguese required|based in portugal|based in poland|poland, part.time)\b',words):
+        return False
+    if UNRELATED.search(head) and not TECH_TASK.search(head):
+        return False
+    if re.search(r'\b(?:translator|manual photoshop|resell(?:er|ing)|photoshop edit|manual retouching)\b',words[:200]) and not TECH_TASK.search(head):
+        return False
+    if kind in ('bluesky','mastodon','reddit','rss','forum','hn'):
+        if re.search(r'\b(?:new job opening|join our team|job opportunity|job alert|full.time remote|available for (?:a |your )?project|open to freelance|promoting my|my hourly rate|job application|seeking work)\b',words[:300]):
+            return False
+        if kind in ('bluesky','mastodon','reddit') and (len(words)<38 or SOCIAL_OFFER.search(words)):
+            return False
+        if not PROJECT.search(words) and not re.search(ASK,words) and not re.search(r'\b(?:paid|budget|wanted|needed|hiring)\b',words):
+            return False
+    return True
+
+def short_brief(title,body):
+    text=re.split(r'(?i)\s*Budget:\s*[$£€₹]|\s*Client location:',body)[0].strip()
+    if text.startswith(title) and len(text)-len(title)>50: text=text[len(title):].lstrip(' .:|-')
+    text=re.sub(r'(?i)^(?:needs to hire \d+ freelancers?\s+)?(?:summary|project overview|project description)\s*[:\-]?\s*','',text)
+    text=re.sub(r'(?:https?://|www\.)\S+|\S+@\S+\.\S+','',text,flags=re.I)
+    text=' '.join(text.replace('**','').split())
+    if len(text)>265: text=text[:262].rsplit(' ',1)[0]+'…'
+    return text
 
 def assess(post,now,cfg):
     age=(now-epoch(post['published']))/3600
     if post.get("inactive") or age< -0.1 or age>cfg['watch_hours']:
         return None
+    if post.get('deadline') and epoch(post['deadline'])<=now: return None
     title,body=post['title'],post['text']
+    # A forum title alone often hides geography, employment terms or a seller pitch.
+    if post['kind']=='forum' and not body.strip(): return None
     if '//www.freelancer.com/' in post['url'] and post['kind']!='freelancer':
         return None  # older feed copies without a verified client country
     content=body if body.startswith(title) else title+' '+body
     t=content.casefold().replace('’',"'")
-    words=TAGS.sub(')',t)
+    head=title.casefold()
+    words=NEGATED.sub(' ',TAGS.sub(')',t))
+    if not relevant(head,words,post['kind']):
+        return None
     if any(re.search(pattern,t) for pattern in [EXCLUDE,RISK,SALARY]) or re.search(SELL,t[:250]):
         return None
     if post.get('require') and not re.search(post['require'],t):
@@ -88,6 +138,14 @@ def assess(post,now,cfg):
     if not english(words) or re.search(NONTARGET_MONEY,t):
         return None  # English-speaking markets only
     where=countries(words)
+    if post['kind']=='freelancer':
+        market=post.get('client_market') or body.rsplit('Client location: ',1)[-1].rsplit(', ',1)[-1].rstrip('.')
+        if market in MARKET_CODES:
+            where=[MARKET_CODES[market]]
+        else:
+            return None  # a truncated legacy row cannot establish the buyer's market
+    if post['kind']=='tenders':
+        where=['UK']
     if not where and re.search(FOREIGN,words):
         return None
     asking=bool(re.search(ASK,words))
@@ -97,14 +155,24 @@ def assess(post,now,cfg):
     if not (post['board'] or gh or asking or re.search(BUY,t) or re.search(r'\[(task|hiring)\]',t)):
         return None
     skills=[k for k,v in SKILLS.items() if re.search(r'\b(?:'+v+r')\b',words)]
-    head=title.casefold()
+    if post['source']=='Bubble' and re.search(r'\b(?:my app|finishing app|build an app|help with (?:an |the )?app)\b',words) and not skills:
+        skills=['Websites']
     if re.search(OFFTOPIC,head) and not re.search(r'\b(?:build|develop\w*|redesign|automat\w*|chatbot|crm|integrat\w*|app|platform|portal)\b',head):
         return None  # marketing or other non-build work
     if re.search(HARDWARE,t):
         return None  # industrial and hardware automation, not agency work
-    if re.search(MANUAL,words) and not re.search(r'\bautomat',words):
+    if re.search(MANUAL,words) and not (TECH_TASK.search(head) or re.search(r'\bautomat',words) or ('Websites' in skills and re.search(r'\b(?:web ?site|web design|wordpress|shopify)\b',head) and not re.search(MANUAL,head))):
         return None  # manual services, not automation work
-    amounts=list(dict.fromkeys(m.group() for m in MONEY.finditer(content)))[:4]
+    amounts=list(dict.fromkeys(m.group().rstrip(',.') for m in MONEY.finditer(content)))[:4]
+    currency=post.get('currency') or ''
+    if post['kind']=='freelancer':
+        market_budget=post.get('client_budget') or ''
+        if not market_budget and 'Budget: ' in body:
+            market_budget=body.rsplit('Budget: ',1)[-1].split('Client location:')[0]
+        amounts=[m.group().strip() for m in MONEY.finditer(market_budget)][:1]
+        code=re.search(r'\b(USD|GBP|CAD|AUD|NZD|EUR)\b',market_budget)
+        if code: currency=code[1]
+    if post['kind']=='tenders': amounts=[post['client_budget']] if post.get('client_budget') else []
     paid=bool(amounts or re.search(PAID,t))
     urgent=bool(re.search(URGENT,t))
     if not (skills or gh):
@@ -119,7 +187,7 @@ def assess(post,now,cfg):
         score+=n
         why.append(reason)
     local=bool(re.search(LOCALBIZ,words))
-    if asking: add(8,'asking for recommendations')
+    if asking: add(8,'asking for recommendations' if re.search('recommend|suggestion|who do',words) else 'client request')
     if local: add(6,'small business')
     if where: add(4,'English-speaking market named')
     if age<=6: add(19,'under 6h')
@@ -154,7 +222,7 @@ def assess(post,now,cfg):
     value=re.sub(r'[^\d.]','',single.split('.')[0]) if single and not re.search(r'[-–]|\bto\b|\dk\b',single,re.I) else ''
     small=bool(value and not rate and int(value)<50)
     if small: flags.append('small amount')
-    if re.search(r'\b(?:crypto|usdt|usdc|token|bitcoin|wallet)\b',t):
+    if re.search(r'\b(?:crypto|usdt|usdc|bitcoin|crypto wallet|token payments?)\b',t):
         flags.append('check payment method')
     if amounts and not any(re.search(r'[1-9]',x) for x in amounts):
         return None  # "$0" placeholders
@@ -165,11 +233,19 @@ def assess(post,now,cfg):
     if timing=='fast terms mentioned': add(10,'fast payment language')
     secondary=(small or age>cfg['fresh_hours'] or slow or long or bounty or marketplace or post['secondary'] or 'check payment method' in flags or 'preview only' in flags and not paid)
     lane='watch' if secondary else ('priority' if paid and score>=60 else 'review')
-    if score<cfg['min_score'] and not (post['board'] or gh):
+    # A high reply count affects ordering, but should not erase a clear buyer request.
+    direct_ask=asking and post['kind'] in ('bluesky','mastodon','reddit') and re.search(
+        r"\b(?:recommend|reach out|please contact|any leads|referrals?|portfolio|send (?:me|us)|to hire)\b",words)
+    if score<cfg['min_score'] and not (post['board'] or gh or direct_ask):
         return None
+    if post['kind'] in ('bluesky','mastodon') and body.startswith(title):
+        # These platforms publish the text itself as a title. Avoid tearing a word in half.
+        request=re.search(r"(?i)(?:^|(?<=[.!?…])\s+)((?:anyone|can anyone|could anyone|we need|i need|i.m looking|we.re looking)\b[^?!]+[?!]?)",body)
+        summary=request[1] if request else body
+        title=summary if len(summary)<=120 else summary[:117].rsplit(' ',1)[0]+'…'
     match=MONEY.search(content) or re.search(PAID,content,re.I)
     excerpt=content[max(0,match.start()-80):match.end()+110] if match else content[:190]
-    return dict(id=post['id'],source=post['source'],url=post['url'],title=title,countries=where,local=local,
+    return dict(id=post['id'],source=post['source'],url=post['url'],title=title,countries=where,local=local,currency=currency,brief=short_brief(title,body),deadline=post.get('deadline'),
                 published=post['published'],age_hours=round(max(age,0),1),replies=post['replies'],
                 lane=lane,score=min(100,score),skills=skills,category=post.get('category'),amount_mentions=amounts,
                 timing=timing,signals=why,checks=flags,evidence=excerpt,text=body[:1800])

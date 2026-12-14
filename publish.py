@@ -1,23 +1,24 @@
 """Static public site: index.html, feed.json and feed.xml. No accounts, no server, no tracking."""
 import json
 import os
+import shutil
 import re
 from pathlib import Path
 from xml.sax.saxutils import escape
 
 ROOT=Path(__file__).resolve().parent
-TOOLS={'n8n':r'n8n','Make':r'make\.com|integromat','Zapier':r'zapier','GoHighLevel':r'gohighlevel|go ?high ?level|\bghl\b',
-       'HubSpot':r'hubspot','Salesforce':r'salesforce','Zoho':r'zoho','Pipedrive':r'pipedrive','Airtable':r'airtable',
+TOOLS={'Airtable':r'\bairtable\b','WordPress':r'\bwordpress\b','Webflow':r'\bwebflow\b','Wix':r'\bwix\b','Bubble':r'\bbubble(?:\.io)?\b','n8n':r'n8n','Make':r'make\.com|integromat','Zapier':r'zapier','GoHighLevel':r'gohighlevel|go ?high ?level|\bghl\b',
+       'HubSpot':r'hubspot','Salesforce':r'salesforce','Zoho':r'zoho','Pipedrive':r'pipedrive',
        'OpenAI':r'openai|chatgpt|\bgpt','Claude':r'\bclaude\b|anthropic','Gemini':r'\bgemini\b','LangChain':r'langchain|langgraph',
        'Vapi':r'\bvapi\b','Retell':r'\bretell\b','Twilio':r'twilio','WhatsApp':r'whatsapp','Voiceflow':r'voiceflow',
        'Botpress':r'botpress','ManyChat':r'manychat','Shopify':r'shopify','Google Sheets':r'google sheets?',
        'Notion':r'\bnotion\b','Slack':r'\bslack\b','Calendly':r'calendly','Supabase':r'supabase','Power Automate':r'power automate',
        'UiPath':r'uipath','Apollo':r'apollo\.io|\bapollo\b','Clay':r'clay\.com'}
 # Rough conversion for the budget filter only. Cards always show the original figures.
-TO_USD={'$':1,'usd':1,'us$':1,'£':1.27,'gbp':1.27,'€':1.08,'eur':1.08,'₹':0.012,'inr':0.012,'cad':0.73,'aud':0.65}
+TO_USD={'$':1,'usd':1,'us$':1,'£':1.27,'gbp':1.27,'€':1.08,'eur':1.08,'₹':0.012,'inr':0.012,'cad':0.73,'aud':0.65,'nzd':0.60}
 MARKETPLACES=('freelancer.com','upwork.com','fiverr.com','peopleperhour.com','contra.com')
 
-def budget_usd(amounts):
+def budget_usd(amounts,code=''):
     '''Largest stated project budget in approximate US dollars, or None for rates and unknowns.'''
     best=None
     for a in amounts:
@@ -27,7 +28,7 @@ def budget_usd(amounts):
         if not cur:
             continue
         for num,k in re.findall(r'(\d[\d,]*(?:\.\d+)?)\s?([kK])?\b',a):
-            value=float(num.replace(',',''))*(1000 if k else 1)*TO_USD[cur.group().lower()]
+            value=float(num.replace(',',''))*(1000 if k else 1)*TO_USD.get((code or '').lower(),TO_USD[cur.group().lower()])
             best=value if best is None else max(best,value)
     return None if best is None else round(best)
 BADGES={'asking for recommendations':'Asking for recommendations','small business':'Small business','amount mentioned':'Budget stated','fast payment language':'Fast pay','urgent language':'Urgent',
@@ -71,19 +72,18 @@ def public(items,cfg):
             seen[key]=seen.get(key,0)+1
             if seen[key]>per_repo:
                 continue
-        excerpt=re.sub(r'\s*\(budget:.*$','',p['evidence'],flags=re.I|re.S) or p['evidence']  # the budget pill shows it
-        whole=p['title']+' '+p['text']
-        if not (whole.startswith(excerpt) or p['text'].startswith(excerpt)) and ' ' in excerpt:
-            excerpt='…'+excerpt.split(' ',1)[1]  # the excerpt was cut from the middle of the post
-        if len(excerpt)>320:
-            excerpt=excerpt[:317].rsplit(' ',1)[0]+'…'
+        excerpt=p.get('brief',p.get('evidence',''))
+        excerpt=re.sub(r'(?i)\b[\w.%+-]+@[\w.-]+\.\w+\b','',excerpt)
         text=(p['title']+' '+p['text']).casefold()
         host=p['url'].split('/')[2]
         market=any(host==m or host.endswith('.'+m) for m in MARKETPLACES)
         badges=[BADGES[s] for s in p['signals'] if s in BADGES]
-        if not market:
+        if p.get('deadline'):
+            badges.insert(0,'Public tender')
+        elif not market:
             badges.insert(0,'Direct request')
-        out.append(dict(id=p['id'],marketplace=market,countries=p.get('countries',[]),budget_usd=budget_usd(p['amount_mentions']),
+        out.append(dict(id=p['id'],marketplace=market,countries=p.get('countries',[]),budget_usd=budget_usd(p['amount_mentions'],p.get('currency')),currency=p.get('currency') or '',
+                        deadline=p.get('deadline'),
                         tools=[k for k,v in TOOLS.items() if re.search(v,text)],title=p['title'],url=p['url'],source=p['source'].split(' / ')[0],
                         published=p['published'],score=p['score'],categories=[p['category']] if p.get('category') else p['skills'],
                         amounts=p['amount_mentions'],timing=p['timing'],replies=p['replies'],
@@ -120,12 +120,17 @@ def publish(items,status,cfg,out):
         fam['checked']=max(fam['checked'],f['checked'] or 0)
     meta=dict(generated=status['generated'],title=title,tagline=site.get('tagline',''),
               window_days=round(cfg['watch_hours']/24),count=len(rows),min_budget=site.get('min_budget_usd',0),
-              healthy=status['healthy'],configured=status['configured'],sources=list(families.values()))
+              healthy=status['healthy'],configured=status['configured'],sources=list(families.values()),
+              last_success=max((f['success'] or 0 for f in feeds),default=0))
     payload=dump(dict(meta=meta,items=rows))
     for ch in '<>&':  # keep listing text from closing the script element
         payload=payload.replace(ch,'\\u%04x'%ord(ch))
     page=(ROOT/'site.html').read_text(encoding='utf8')
-    save(out/'index.html',page.replace('{{TITLE}}',escape(title)).replace('/*PAYLOAD*/',payload))
+    for asset in (ROOT/'assets').glob('*'):
+        (out/'assets').mkdir(exist_ok=True)
+        if asset.suffix in ('.txt','.woff2','.jpg','.svg','.css'):
+            shutil.copyfile(asset,out/'assets'/asset.name)
+    save(out/'index.html',page.replace('{{TITLE}}',escape(title)).replace('/*APPLICATION*/',(ROOT/'assets'/'board.js').read_text(encoding='utf8')).replace('/*PAYLOAD*/',payload))
     save(out/'feed.json',json.dumps(dict(meta=meta,items=rows),ensure_ascii=False,indent=1))
     save(out/'feed.xml',atom(rows,status,site_url(),title))
     save(out/'robots.txt','User-agent: *\nAllow: /\n')
