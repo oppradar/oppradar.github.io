@@ -183,11 +183,17 @@ MARKET_CODES={'United States':'US','United Kingdom':'UK','Australia':'Australia'
 REVIEW_FARM=re.compile(r'\b(?:fake|bogus|fraudulent|paid|fabricated|bulk|one.star|five.star|[15].star|negative|bad|positive)\s+(?:google\s+|trustpilot\s+)?reviews?\b')
 REVIEW_ACTION=re.compile(r'\b(?:write|add|submit|give|buy|purchase|post|publish|provide|leave|generate|pay for|need|want)\s+(?:me\s+)?(?:\d+\s+)?(?:new\s+)?(?:fake|bad|good|negative|positive|one.star|five.star|[15].star|paid|bulk|google|trustpilot|yelp)(?:\s+\w+){0,2}\s+reviews?\b')
 UNRELATED=re.compile(r'\b(?:photoshop|photo (?:editing|retouch\w*)|translat(?:or|ion)s?|interpreters?|proofread\w*|english.to.\w+|sales closer|sales representative|appointment setter|virtual assistant (?:for|needed)|(?:tiktok|youtube) videos?|lead list|ai quality analyst|new job opening|manual (?:data|image)|brand ambassador|email deliverability|cold email campaign|growth & sales|marketing setup|ads manager|influencers?|nft marketplace|resell\w*|crypto trading)\b')
+# Words that make an hourly post a continuing engagement rather than a one-off build (the owner's rule).
+ENGAGEMENT=re.compile(r'\b(?:ongoing|long[ -]term|part[ -]?time|full[ -]?time|monthly|\d+\+?\s?(?:hrs?|hours?)\s?(?:/|per|a|each)\s?(?:week|wk)|hours? (?:per|a|each) week)\b')
 BUILD_HEAD=re.compile(r'\b(?:build\w*|integrat\w*|automat\w*|set ?up|setup|creat\w*|redesign\w*|migrat\w*|implement\w*|connect\w*|develop(?:ment|ing)?)\b(?! (?:team|partner))')
 TECH_TASK=re.compile(r'\b(?:website (?:design|build|redesign|development)|(?:build|develop|redesign) (?:a |my |our )?website|api|plugins?|web ?app|integration|workflow|chatbot|voice agent|automation|automate|n8n|zapier|software|dashboard)\b')
 NON_CLIENT=re.compile(r'\b(?:join our team|we are recruiting|open to (?:freelance|new projects)|apply for this (?:position|role)|resell(?:ing|ers?)? (?:our|an?|the)|job opening|job alert|join (?:us|the team) as|seeking employment|candidate must reside|american citizens only|open to work|revenue.shar(?:e|ing)|i offer (?:web|app)|dm for (?:pricing|rates)|agency partners?:)\b')
 PHYSICAL=re.compile(r'\b(?:licensed (?:professional )?engineer|crawlspace|mechanical design|wash,? rinse|machine assembly|fabricate (?:a|an|the)|industrial machinery|circuit boards?|motorised|motorized|hydraulics?|conveyor|wiring diagram|factory equipment|electromechanical)\b')
 NEGATED=re.compile(r"\b(?:do not|don.t|no|without|avoid|never|must not|cannot)\s+(?:(?:want|use|allow|using|any|need|include)\s+){0,3}(?:ai(?: tools?)?|chatgpt|automated|automation|generative ai|bots?)(?:\s+(?:or|and)\s+(?:ai|automation|automated|chatgpt))?\b")
+# Social posts selling websites: prices, pricing links, "I can fix that for $795", agency founders' pitches.
+SOCIAL_SALES=re.compile(r"^(?:need|want|looking for) (?:a|an|more) [^?.!]{0,100}\?|\bi can (?:fix|build|do|make|sort) (?:that|this|it|yours)\b|\b(?:projects?|web ?sites?|sites?|packages?|prices?|plans?) (?:start(?:s|ing)?|from) (?:at |from )?[$£€]\d|\bstart(?:s|ing)? (?:at|from) [$£€]\d|/pricing\b|utm_source=|\byour go.to [\w ]{0,20}(?:guy|gal|person|agency|team|expert)\b|\b(?:i|we) (?:set up|started|founded|run|own) (?:one of )?[\w' ]{0,40}\b(?:web|digital|design|marketing|seo) (?:agency|agencies|studio|company|business)\b|\b(?:owners?|clients?|customers?) (?:ask|asked) (?:me|us)\b")
+# Wishes and second-hand advice, not someone hiring: "we need a website where people...", "like how I need a website".
+SOCIAL_WISH=re.compile(r"\b(?:we|someone|somebody|they) (?:really |just )?(?:needs?|should (?:make|build|create)) (?:a|an) (?:new )?web ?site (?:that|where|which|to (?:track|search|tell|show|rank|list))\b|\b(?:like how|telling me|told me|tells me|says?|said|advice) [^.!?]{0,30}\b(?:i|we) (?:need|should (?:get|have)) (?:a|an) web ?site\b")
 SOCIAL_OFFER=re.compile(r'\b(?:you need|need a website\?|why (?:do |does )?(?:you|every)|available now|i can (?:help|build)|i offer|accepting (?:new )?clients|check out my|limited (?:slots|offer)|we provide|our team can|our solution|seeking clients|now booking)\b')
 PROJECT=re.compile(r'\b(?:hire|build|implement|looking for|set ?up|fix|launch|redesign|one.off|scope|consultant|contractor|project|freelanc\w*|recommend|workflow|process automation|need (?:a|an|to|some|help)|my (?:business|company)|our (?:company|business)|fixed.price)\b')
 
@@ -295,7 +301,7 @@ def assess(post,now,cfg):
             return None
         # An hourly rate is fine for a one-off job, but not for ongoing or long-term hourly work.
         if (HOURLY.search(t) or '/hr' in (post.get('client_budget') or '')) and ONGOING.search(t):
-            if not (post['kind'] in ('freelancer','pph') and BUILD_HEAD.search(head) and not ONGOING.search(head)):
+            if not (post['kind'] in ('freelancer','pph') and BUILD_HEAD.search(head) and not ENGAGEMENT.search(t)):
                 return None
     if not english(words) or re.search(NONTARGET_MONEY,t):
         return None  # English-speaking markets only
@@ -313,8 +319,8 @@ def assess(post,now,cfg):
     if not where and re.search(FOREIGN,words):
         return None
     asking=bool(re.search(ASK,words) or COMMISSION.search(words))
-    if post['kind'] in ('bluesky','mastodon','reddit') and (re.search(PROMO,words) or len(re.findall(r'#\w',words))>=3):
-        return None  # marketing posts by sellers
+    if post['kind'] in ('bluesky','mastodon','reddit') and (re.search(PROMO,words) or len(re.findall(r'#\w',words))>=3 or SOCIAL_SALES.search(words) or SOCIAL_WISH.search(words)):
+        return None  # marketing posts by sellers, and wishes rather than requests
     gh=post['kind']=='github'
     if not (post['board'] or gh or asking or re.search(BUY,t) or re.search(r'\[(task|hiring)\]',t)):
         return None

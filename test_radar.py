@@ -370,6 +370,18 @@ class Workflow(unittest.TestCase):
         for title in ('Event entrance flyer distribution','Free open-source workflow for invoice automation','AI Trainers for English Safety Evaluation'):
             self.assertIsNone(rank.assess(rank.normal(dict(row(),title=title),dict(src,kind='forum',buyer_board=True)),NOW,CFG))
 
+    def test_social_website_sales_and_wishes_dropped(self):
+        src=dict(kind='bluesky',name='Bluesky')
+        for msg in ("In 1995 I set up one of the UK's first web agencies. Back then, owners asked me, \u201cDo I need a website?\u201d Now they ask why it isn't bringing in work. I can fix that for $795: example.online?utm_source=bsky",
+                    'Need a website that makes it clear what you do and how to get a quote? Our website projects start at $1,250. example.com/pricing/ #WebDesign',
+                    'So true we need a website that tracks these people and bans them from ever adopting',
+                    'Instead of a website where people post their top five films, we need a website where people admit what they rewatch.',
+                    "My parents give terrible advice (like how I NEED a website and email with my name) so they stopped."):
+            self.assertIsNone(rank.assess(rank.normal(row(msg),src),NOW,CFG),msg)
+        for msg in ('Do you do web design at all? Looking for someone to revamp my very janky Squarespace site for the rock choir.',
+                    "New Year news! I'll be looking for a photographer and website designer in January. Recommendations appreciated!"):
+            self.assertIsNotNone(rank.assess(rank.normal(row(msg),src),NOW,CFG),msg)
+
     def test_syndicated_tenders(self):
         src=dict(name='FreeTender',kind='freetender',buyer_board=True)
         meta=dict(buyer='Town Council',country='IE',notice_type='tender',closing_date=sources.iso(NOW+180),value=9000,currency='EUR')
@@ -723,7 +735,7 @@ class Workflow(unittest.TestCase):
         def fl(title,body,n,budget='Budget: $250 - $750 USD'):
             r=dict(row(body,link='https://www.freelancer.com/projects/m'+n),title=title,client_market='United States',client_budget=budget)
             return rank.assess(rank.normal(r,src),NOW,CFG)
-        kept=[('Seeking Existing Salesmsg-Clio Manage API Integration','Connect Salesmsg to Clio Manage so texts log against matters. Recurring syncs must run on their own, with ongoing fixes if the API changes.','Budget: $25 - $50/hr USD'),
+        kept=[('Seeking Existing Salesmsg-Clio Manage API Integration','I need someone to connect Salesmsg to Clio Manage so our texts log against each matter. The recurring sync must run on its own every week.','Budget: $25 - $50/hr USD'),
               ('Update my app','My booking app needs its screens updated and two bugs fixed before launch.','Budget: $250 - $750 USD'),
               ('Build Excel Project Task Tracker','Build an Excel tracker for our project tasks, owners and due dates, with a summary tab.','Budget: $250 - $750 USD'),
               ('Complete Rideshare Booking & Stripe Payments','Finish our booking system and Stripe payments: hold the fare at checkout and release unpaid holds when a ride is cancelled.','Budget: $250 - $750 USD'),
@@ -732,6 +744,8 @@ class Workflow(unittest.TestCase):
             self.assertIsNotNone(fl(title,body,'k%d'%i,budget),title)
         self.assertIsNone(fl('Build my website','This is unpaid, but it will be great for your portfolio.','u1'))
         self.assertIsNone(fl('Ongoing Shopify support','Weekly fixes to my Shopify store, ongoing.','u2','Budget: $15 - $25/hr USD'))
+        for i,body in enumerate(('Build our CRM automations. Long-term, 20 hrs/week.','Build the n8n workflows, then part-time support after launch.','Integrate Stripe with our ERP; paid monthly as work continues.','Build our Zapier flows, about 10 hours per week.')):
+            self.assertIsNone(fl('Build CRM Automation',body,'h%d'%i,'Budget: $25 - $50/hr USD'),body)
     def test_agency_staffing_and_role_posts_blocked(self):
         src=dict(name='Freelancer.com',kind='freelancer',buyer_board=True)
         def fl(title,body,n,budget='Budget: $750 - $1500 USD'):
