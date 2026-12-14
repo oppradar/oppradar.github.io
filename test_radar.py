@@ -650,6 +650,10 @@ class Workflow(unittest.TestCase):
         self.assertNotIn('name="serious"',page)  # one control, not a copy in the filter dialog
         self.assertIn("'Hide jobs under $'+min.toLocaleString('en-US')+' ('+hiddenSmall+' hidden)'",board)
         self.assertIn("p.budget_usd<data.meta.min_budget",board)  # the threshold comes from feed meta, not a second constant
+        opened=board.split('function renderOpened')[1].split('function pipeEntries')[0]
+        self.assertIn('list.append(',opened)  # show more adds the next batch
+        self.assertIn('rows.slice(drawn,size)',opened)
+        self.assertIn('flex:none',(radar.ROOT/'assets'/'board.css').read_text(encoding='utf8'))
         self.assertNotIn('250',re.sub(r"\$\{?250\}?",'',board.split('const small=')[1].split('\n')[0]))
     def test_high_ticket_in_feed(self):
         radar.ingest(self.db,[row('Need someone to build a CRM and client portal for our firm. Budget $5,000',link='https://example.org/big'),

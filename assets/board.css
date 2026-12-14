@@ -112,7 +112,7 @@ select option{background:var(--card);color:var(--ink)}
 .toolbar{margin-top:10px;min-height:56px;gap:10px;border-bottom:1px solid var(--rule)}
 .tools{gap:12px}
 #lanes{gap:24px;align-self:stretch;overflow-x:auto;scrollbar-width:none;min-width:0}
-#lanes button{position:relative;color:var(--soft);height:100%;padding:0 1px;font-weight:550;font-size:.94rem;white-space:nowrap;gap:7px}
+#lanes button{flex:none;position:relative;color:var(--soft);height:100%;padding:0 1px;font-weight:550;font-size:.94rem;white-space:nowrap;gap:7px}
 #lanes span{display:inline-flex;align-items:center;justify-content:center;background:var(--chip);color:var(--body);padding:1px 7px;border-radius:7px;font-size:.78rem;font-weight:650;transition:background .2s}
 #lanes button[aria-pressed=true],#lanes button:hover{color:var(--ink)!important}
 #lanes button[aria-pressed=true]{font-weight:700}

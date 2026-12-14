@@ -473,8 +473,9 @@ function render(){
   for(const [k,v] of Object.entries(lanes)){
     const count=k==='opened'?(data.meta.signals?.count||0):k==='all'?all.length:all.filter(p=>lane(p)===k).length;
     if((k==='tender'&&!data.items.some(p=>p.deadline)||k==='switchyard'&&!data.items.some(p=>p.posted)||k==='opened'&&!data.meta.signals)&&state.lane!==k)continue;
-    const b=button(v,()=>{if((k==='opened')!==(state.lane==='opened'))state.cat='';state.lane=k;change()});b.append(el('span','',count));b.setAttribute('aria-pressed',state.lane===k);nav.append(b);
+    const b=button(v,()=>{if((k==='opened')!==(state.lane==='opened'))state.cat='';state.lane=k;change()});b.append(el('span','',laneCount(count)));b.setAttribute('aria-pressed',state.lane===k);nav.append(b);
   }
+  scrollLane(nav);
   if(state.lane==='opened'){renderOpened();renderRail();return}
   const box=$('#hideSmall'),min=data.meta.min_budget;
   const hiddenSmall=state.all?0:filtered('small').filter(p=>small(p)&&(state.lane==='all'||lane(p)===state.lane)).length;
@@ -507,7 +508,22 @@ function render(){
 // Chicago's terms require this sentence, unchanged, wherever Chicago rows are shown.
 const CHICAGO_DISCLAIMER='This site provides applications using data that has been modified for use from its original source, www.cityofchicago.org, the official website of the City of Chicago. The City of Chicago makes no claims as to the content, accuracy, timeliness, or completeness of any of the data provided at this site. The data provided at this site is subject to change at any time. It is understood that the data provided at this site is being used at one’s own risk.';
 const chicagoAllowed=meta=>!!meta&&meta.chicago_disclaimer===CHICAGO_DISCLAIMER;
-let opened=null,openedLoading=false;
+let opened=null,openedLoading=false,openedStamp='';
+// Full figures on a wide screen. A five-digit count is shortened only where the tab row is narrow.
+function laneCount(n){
+  if(matchMedia('(max-width:480px)').matches&&n>=1000){
+    const k=Math.round(n/100)/10;
+    return (k>=10?String(Math.round(k)):String(k))+'k';
+  }
+  return n.toLocaleString('en-GB');
+}
+function scrollLane(nav){
+  const on=nav.querySelector('[aria-pressed=true]');
+  if(!on||nav.scrollWidth<=nav.clientWidth)return;
+  const left=on.offsetLeft,right=left+on.offsetWidth,view=nav.clientWidth;
+  if(left<nav.scrollLeft)nav.scrollLeft=Math.max(0,left-8);
+  else if(right>nav.scrollLeft+view)nav.scrollLeft=right-view+8;
+}
 async function loadOpened(){
   if(opened||openedLoading)return;openedLoading=true;
   try{
@@ -542,7 +558,7 @@ function openedCard(b,i){
 function renderOpened(){
   $('#hideSmall').hidden=true;$('#newOnly').hidden=true;$('#active').replaceChildren();
   const list=$('#list');
-  if(!opened){$('#cats').replaceChildren();loadOpened();$('#count').textContent='Loading new businesses…';list.replaceChildren();$('#more').hidden=true;return}
+  if(!opened){$('#cats').replaceChildren();loadOpened();$('#count').textContent='Loading new businesses…';list.replaceChildren();$('#more').hidden=true;openedStamp='';return}
   const q=(state.q||'').toLowerCase();
   // Alternate sources so both countries show on the first screen.
   const shown=(opened.items||[]).filter(b=>b.source!=='Chicago Data Portal'||chicagoAllowed(opened.meta));
@@ -552,12 +568,21 @@ function renderOpened(){
   const pool=mixed.filter(b=>(!state.region||b.country===state.region)&&(!q||b.key.includes(q)));
   // Chips by kind of business, so a caller can work one trade at a time. state.cat holds the chosen kind.
   const counts={};for(const b of pool)counts[b.type]=(counts[b.type]||0)+1;
+  const rows=state.cat?pool.filter(b=>b.type===state.cat):pool;
+  $('#count').textContent=rows.length.toLocaleString('en-GB')+' new businesses';
+  $('#more').hidden=rows.length<=size;
+  $('#more').textContent='Show more ('+(rows.length-Math.min(size,rows.length)).toLocaleString('en-GB')+' left)';
+  // Show more keeps the cards already drawn and appends the next batch. A new chip or filter still starts over.
+  const stamp=[q,state.region||'',state.cat||'',opened.meta.generated||''].join('\0');
+  const drawn=stamp===openedStamp?list.querySelectorAll('article.lead').length:0;
+  if(drawn&&drawn<size){
+    list.append(...rows.slice(drawn,size).map((b,i)=>openedCard(b,drawn+i)));
+    return;
+  }
   const kinds=Object.keys(counts).sort((a,b)=>counts[b]-counts[a]);
   if(state.cat&&!counts[state.cat])kinds.push(state.cat);
   const chip=(key,label,n)=>{const c=button('',()=>{state.cat=state.cat===key?'':key;change()},'chip');c.append(icon(key?'pin':'grid'),el('span','',label),el('b','',n.toLocaleString('en-GB')));c.setAttribute('aria-pressed',state.cat===key);return c};
   $('#cats').replaceChildren(chip('','All kinds',pool.length),...kinds.slice(0,24).map(k=>chip(k,k,counts[k]||0)));
-  const rows=state.cat?pool.filter(b=>b.type===state.cat):pool;
-  $('#count').textContent=rows.length.toLocaleString('en-GB')+' new businesses';
   const head=el('div','openedHead');
   const note=el('p','','Businesses that opened in the last '+(opened.meta.window_days||14)+' days, from official records. These are not job requests: they are people to call with an offer. Search the name to find their number.');
   const credits=el('p','');credits.append('Data: ');
@@ -565,9 +590,8 @@ function renderOpened(){
   head.append(note);if(opened.meta.sources?.length)head.append(credits);
   if(chicagoAllowed(opened.meta))head.append(el('p','disclaimer',CHICAGO_DISCLAIMER));
   list.replaceChildren(head,...rows.slice(0,size).map(openedCard));
-  $('#more').hidden=rows.length<=size;
-  $('#more').textContent='Show more ('+(rows.length-Math.min(size,rows.length)).toLocaleString('en-GB')+' left)';
   if(!rows.length)list.append(el('div','empty',shown.length?'No new businesses match these filters.':'New businesses are not available right now.'));
+  openedStamp=stamp;
 }
 function pipeEntries(){
   return Object.entries(pipe).map(([id,e])=>({id,...e,p:byId.get(id),s:byId.get(id)?snap(byId.get(id)):e.snap})).filter(e=>e.s&&e.stage);
