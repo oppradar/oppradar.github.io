@@ -123,7 +123,7 @@ const dateTime=t=>new Date(t).toLocaleString('en-GB',{dateStyle:'medium',timeSty
 const cleanTitle=t=>t.replace(/^\[hiring\]\s*/i,'').replace(/\s+--\s+\d+$/,'').replace(/\s+[–—]\s+Phase 1 Fixed Price.*$/i,'')||t;
 const money=s=>s.replace(/\b\d{4,}\b/g,m=>Number(m).toLocaleString('en-GB')).replace(/\s*[-–]\s*/g,' – ').replace(/[,.;]$/,'').replace(/\/hr$/,'');
 const plain=t=>t.replace(/^…\s*/,'').replace(/[#*_`>|]+/g,' ').replace(/\s+/g,' ').trim();
-const live=p=>!(p.deadline&&Date.parse(p.deadline)<=Date.now());
+const live=p=>!(p.deadline&&Date.parse(p.deadline)<=Date.now())&&Date.now()-Date.parse(p.published)<=data.meta.window_days*86400000;
 
 function meta(p){
   const n=el('div','meta');
@@ -386,6 +386,7 @@ function updateCounts(){
   const n=Object.values(pipe).filter(e=>e.stage&&e.stage!=='passed').length;
   $('#pipeN').textContent=n;$('#pipeN').hidden=!n;
   $('#pipeBtn').setAttribute('aria-pressed',state.view==='pipeline');
+  $('#radarBtn').setAttribute('aria-pressed',state.view!=='pipeline');
 }
 
 // ---------- Rendering ----------
@@ -449,12 +450,12 @@ function renderPipeline(){
   const list=$('#list'),head=el('div','pipeHead');
   head.append(el('p','',state.st==='passed'?'Leads you marked “Not for me” are hidden from the feed.':'Your pipeline stays in this browser. Saved leads stay here after they leave the feed.'));
   const acts=el('div','');
-  acts.append(button('Export CSV',exportCsv,'ghost','down2'),button('Back to leads',()=>{state.view='';change()},'primary'));
+  acts.append(button('Export CSV',exportCsv,'ghost','down2'));
   head.append(acts);
   const items=rows.map(e=>pipeCard(e));
   if(!items.length){
     const empty=el('div','empty');
-    empty.append(el('h2','',state.st==='saved'?'No saved leads yet':'Nothing here yet'),el('p','',state.st==='saved'?'Use the bookmark on any lead, or press S, to keep it here.':'Move leads here from the lead panel as you work them.'),button('Browse leads',()=>{state.view='';change()},'primary'));
+    empty.append(el('h2','',state.st==='saved'?'No saved leads yet':'Nothing here yet'),el('p','',state.st==='saved'?'Use the bookmark on any lead, or press S, to keep it here.':'Move leads here from the lead panel as you work them.'),button('Browse leads',goHome,'primary'));
     items.push(empty);
   }
   list.classList.remove('enter');list.replaceChildren(head,...items);
@@ -501,11 +502,11 @@ function countUp(node,to,fmt=n=>n.toLocaleString('en-GB')){
 let railBuilt=false;
 function renderRail(){
   const items=data.items.filter(live),day=items.filter(p=>Date.now()-Date.parse(p.published)<86400000);
-  const budgets=items.map(p=>type(p)==='fixed'?p.budget_usd:null).filter(v=>v!=null&&v>=50).sort((a,b)=>a-b);
-  const median=budgets.length?budgets[Math.floor(budgets.length/2)]:0;
+  const budgets=items.map(p=>type(p)==='fixed'&&!p.deadline?p.budget_usd:null).filter(v=>v!=null&&v>0).sort((a,b)=>a-b);
+  const median=budgets.length?Math.round((budgets[Math.floor((budgets.length-1)/2)]+budgets[Math.floor(budgets.length/2)])/2):0;
   const okSources=data.meta.sources.filter(s=>s.ok>0).length;
   const nums=$('#nums');
-  const stats=[['day','New in 24 hours',day.length],['direct','Direct requests',items.filter(p=>lane(p)==='direct').length],['median','Typical budget',median,n=>n?'$'+n.toLocaleString('en-GB'):'–'],['src','Sources live',okSources,n=>n+'/'+data.meta.sources.length]];
+  const stats=[['day','New in 24 hours',day.length],['direct','Direct requests',items.filter(p=>lane(p)==='direct').length],['median','Median budget',median,n=>n?'$'+n.toLocaleString('en-GB'):'–'],['src','Sources responding',okSources,n=>n+'/'+data.meta.sources.length]];
   if(!railBuilt){nums.replaceChildren(...stats.map(([k,label])=>{const d=el('div','num');d.dataset.k=k;d.append(el('b','','0'),el('span','',label));return d}))}
   for(const [k,,v,fmt] of stats)countUp(nums.querySelector(`[data-k="${k}"] b`),v,fmt);
   // Categories
@@ -543,7 +544,7 @@ function renderRail(){
   }
   railBuilt=true;
 }
-function scrollToList(){$('.toolbar').scrollIntoView({behavior:reduceMotion?'auto':'smooth',block:'start'})}
+function scrollToList(){$('#overview').setAttribute('aria-expanded','false');$('.toolbar').scrollIntoView({behavior:reduceMotion?'auto':'smooth',block:'start'})}
 
 // ---------- Ticker: the newest leads ----------
 let tickIndex=0,tickTimer;
@@ -598,7 +599,23 @@ $('#q').oninput=e=>{clearTimeout(typing);typing=setTimeout(()=>{state.q=e.target
 $('#region').onchange=e=>{state.region=e.target.value;state.view='';change()};
 $('#sort').onchange=e=>{state.sort=e.target.value;change()};
 $('#newOnly').onclick=()=>{state.fresh=state.fresh?'':'1';change()};
-$('#pipeBtn').onclick=()=>{state.view=state.view==='pipeline'?'':'pipeline';change();scrollToList()};
+function switchView(view){
+  clearTimeout(typing);
+  if(state.view!==view)history.pushState(null,'',location.href);
+  state.view=view;
+  if(!view)state.st='saved';
+  $('#overview').setAttribute('aria-expanded','false');
+  change();
+  window.scrollTo(0,0);
+}
+function goHome(){switchView('')}
+$('#radarBtn').onclick=$('#backRadar').onclick=goHome;
+$('#pipeBtn').onclick=()=>switchView('pipeline');
+$('#overview').onclick=()=>{
+  const btn=$('#overview'),open=btn.getAttribute('aria-expanded')!=='true';
+  btn.setAttribute('aria-expanded',open);
+  if(open)btn.scrollIntoView({block:'start'});
+};
 $('#more').onclick=()=>{size+=15;render()};
 new IntersectionObserver(es=>{if(es.some(e=>e.isIntersecting)&&!$('#more').hidden){size+=15;render()}},{rootMargin:'400px'}).observe($('#more'));
 window.onhashchange=init;
@@ -629,7 +646,7 @@ document.addEventListener('keydown',e=>{
   if(e.key==='/'){e.preventDefault();$('#q').focus();return}
   if(k==='j'){e.preventDefault();focusCard(1)}
   else if(k==='k'){e.preventDefault();focusCard(-1)}
-  else if(k==='p'){$('#pipeBtn').click()}
+  else if(k==='p'){switchView(state.view==='pipeline'?'':'pipeline')}
   else if(e.key==='?'){shortcuts()}
   else{
     const p=focused();if(!p)return;

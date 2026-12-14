@@ -5,23 +5,25 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; font-src 'self'; script-src 'self' 'unsafe-inline'; connect-src 'self'; base-uri 'none'; form-action 'none'">
-<title>{{TITLE}} | Find your next client</title>
+<title>{{TITLE}} | Latest client briefs</title>
 <meta name="description" content="Radar by Switchyard: free, live client leads for AI, automation and web agencies. Businesses in the UK, US, Canada, Australia, New Zealand and Ireland asking for websites, AI receptionists, CRM work and automation.">
 <meta name="theme-color" content="#102B41">
 <meta property="og:title" content="Radar by Switchyard">
-<meta property="og:description" content="Find your next client. Live requests for websites, AI agents and automation, updated every 15 minutes.">
+<meta property="og:description" content="Latest client briefs. Live requests for websites, AI agents and automation, updated every 15 minutes.">
 <meta property="og:type" content="website">
 <link rel="icon" href="assets/icon-64.png" type="image/png">
 <link rel="apple-touch-icon" href="assets/icon-180.png">
 <link rel="alternate" type="application/atom+xml" href="feed.xml" title="{{TITLE}}">
 <link rel="preload" href="assets/dm.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="assets/horizon.jpg" as="image">
-<link rel="stylesheet" href="assets/board.css">
+<link rel="stylesheet" href="assets/board.css?v=nav2">
 <script>try{if(localStorage.getItem('radar.theme')==='dark')document.documentElement.classList.add('dark')}catch{}</script>
 </head>
 <body>
 <svg xmlns="http://www.w3.org/2000/svg" style="position:absolute;width:0;height:0" aria-hidden="true">
 <defs>
+<symbol id="i-radar" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.4"/><path d="M16.9 12a4.9 4.9 0 1 1-4.9-4.9M12 12l7-7"/><circle cx="12" cy="12" r="1" fill="currentColor"/></symbol>
+<symbol id="i-chart" viewBox="0 0 24 24"><path d="M4 4v16h16M9 15V9m5 6V4m5 11v-4"/></symbol>
 <symbol id="i-save" viewBox="0 0 24 24"><path d="M6 3h12a1 1 0 011 1v17l-7-4.8L5 21V4a1 1 0 011-1Z"/></symbol>
 <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="7.5"/><path d="M16 16l5 5"/></symbol>
 <symbol id="i-tune" viewBox="0 0 24 24"><path d="M3 7h4m5 0h9M3 17h9m5 0h4"/><circle cx="9.5" cy="7" r="2.5"/><circle cx="14.5" cy="17" r="2.5"/></symbol>
@@ -56,24 +58,30 @@
 </defs></svg>
 <a class="skip" href="#list">Skip to leads</a>
 <header><div class="wrap bar">
-<a class="brand" href="./" aria-label="Switchyard Radar, home"><img class="logo light" src="assets/switchyard.png" alt="Switchyard" width="168" height="32"><img class="logo dark" src="assets/switchyard-light.png" alt="" width="168" height="32"><span class="product">Radar</span></a>
-<nav><button id="about" class="plain">How it works</button><button id="pipeBtn" aria-pressed="false"><svg><use href="#i-pipe"/></svg><span class="lbl">Pipeline</span> <span id="pipeN">0</span></button><button id="theme" aria-label="Switch colour theme"><svg><use href="#i-moon"/></svg></button></nav>
+<a class="brand" href="./" aria-label="Switchyard Radar, home"><img class="logo light" src="assets/switchyard.png" alt="Switchyard" width="168" height="32"><img class="logo dark" src="assets/switchyard-light.png" alt="" width="168" height="32"></a>
+<nav class="views" aria-label="Main navigation">
+<button id="radarBtn" aria-pressed="true" title="Radar home"><svg aria-hidden="true"><use href="#i-radar"/></svg>Radar</button>
+<button id="pipeBtn" aria-pressed="false"><svg aria-hidden="true"><use href="#i-pipe"/></svg>Pipeline<span id="pipeN" hidden>0</span></button>
+</nav>
+<div class="utilities"><button id="about" class="plain">How it works</button><button id="theme" aria-label="Switch colour theme"><svg><use href="#i-moon"/></svg></button></div>
 </div></header>
 <div class="hero"><div class="wrap">
 <div class="intro">
 <button class="pulse plain" id="health"><i></i><span id="fresh">Checking feed</span></button>
-<h1>Find your next <em>client.</em></h1>
-<p>Live requests from businesses that want websites, AI receptionists and automation. Free for every agency.</p>
+<h1>Latest client briefs</h1>
+<p>Businesses looking for help with websites, AI and automation. Free to browse.</p>
 <div class="ticker" id="ticker" aria-live="off"></div>
 </div>
 </div></div>
 <main class="wrap">
+<div class="pipeIntro"><button id="backRadar"><svg><use href="#i-left"/></svg>Back to Radar</button><h1>Pipeline</h1></div>
 <div class="search" role="search">
 <label class="query"><svg><use href="#i-search"/></svg><input id="q" type="search" aria-label="Search leads" placeholder="Search leads, tools or trades…" autocomplete="off" enterkeyhint="search"><kbd>/</kbd></label>
 <label class="select market"><svg><use href="#i-pin"/></svg><span id="selectedRegion">All markets</span><svg class="chev"><use href="#i-down"/></svg><select aria-label="Client location" id="region"><option value="">All markets</option><option>UK</option><option>US</option><option>Canada</option><option>Australia</option><option>Ireland</option><option>New Zealand</option><option value="unknown">Not stated</option></select></label>
 <button id="filters"><svg><use href="#i-tune"/></svg><span>Filters</span><span id="fnum" hidden></span></button></div>
 <div id="notice" hidden></div>
 <nav id="cats" aria-label="Categories"></nav>
+<button id="overview" aria-controls="overviewPanel" aria-expanded="false"><svg><use href="#i-chart"/></svg>Markets and trends<svg><use href="#i-down"/></svg></button>
 <div class="layout">
 <div class="feed">
 <div class="toolbar"><nav id="lanes" aria-label="Lead type"></nav>
@@ -84,8 +92,8 @@
 <section id="list" aria-label="Project requests"></section>
 <button id="more" hidden>Show more leads</button>
 </div>
-<aside class="rail" aria-label="Radar overview">
-<section class="card stats"><h2>Today on Radar</h2><div class="nums" id="nums"></div><div id="bars"></div></section>
+<aside id="overviewPanel" class="rail" aria-label="Radar overview">
+<section class="card stats"><h2>Radar overview</h2><div class="nums" id="nums"></div><h3>Work requested</h3><div id="bars"></div></section>
 <section class="card"><h2>Markets</h2><div id="markets" class="marketList"></div></section>
 <section class="card"><h2>Tools in demand</h2><div id="toolsUsed" class="toolCloud"></div></section>
 <section class="card follow"><h2><svg><use href="#i-rss"/></svg>Get new leads first</h2><p>Every view has a feed. Add it to Slack, Feedly, Outlook or Zapier to get new leads as they land.</p><div id="feedLinks"></div></section>
