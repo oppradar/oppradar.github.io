@@ -123,7 +123,7 @@ ONGOING=re.compile(r'\b(?:ongoing|long[ -]term|part[ -]time|full[ -]time|recurri
 # Agencies, consultancies and large companies that post repeat listings or recruit through them.
 REPEAT_POSTER=re.compile(r"\b(?:merkle|mercor|accenture|deloitte|cognizant|infosys|wipro|capgemini|randstad|robert half|teksystems|insight global|toptal|turing\.com|remotasks|data ?annotation(?:\.tech)?|alignerr|crossover|andela|micro1|braintrust|kforce|aerotek|apex systems|hays|adecco|manpower)\b")
 
-TENDER_KINDS=('tenders','freetender','findtender','ted')  # public procurement notices
+TENDER_KINDS=('tenders','freetender','findtender','ted','canadabuys')  # public procurement notices
 
 def normal(row,s):
     link=canonical(row['url'])
@@ -263,7 +263,7 @@ def assess(post,now,cfg):
             return None  # a truncated legacy row cannot establish the buyer's market
     if post['kind']=='tenders':
         where=['UK']
-    if post['kind'] in ('freetender','findtender','ted'):
+    if post['kind'] in ('freetender','findtender','ted','canadabuys'):
         where=[MARKET_CODES[post['client_market']]]
     if not where and re.search(FOREIGN,words):
         return None
@@ -421,7 +421,7 @@ def posted(post,age):
 def fingerprint(post):
     # Do not collapse unrelated short titles or different comments with similar headings.
     text=' '.join((post['text'] or post['title']).casefold().split())
-    if post.get('kind') in ('freetender','findtender','ted'):
+    if post.get('kind') in ('freetender','findtender','ted','canadabuys'):
         # Match identical notices even if two feeds give different links.
         return ('tender',post['title'].casefold(),text,post['deadline'][:10])
     if post.get('kind') in ('freelancer','pph'):

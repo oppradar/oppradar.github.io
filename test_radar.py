@@ -716,6 +716,30 @@ class Workflow(unittest.TestCase):
             self.assertIsNotNone(rank.assess(rank.normal(r,src),NOW,CFG),title)
         for text in ('Need someone to sell login credentials for streaming accounts £550','Write a script to bypass captcha on a ticket site £550','Do my homework for my programming course £550','Need someone to find vulnerabilities in a competitor website £550','Credential stuffing tool needed £550'):
             self.assertIsNone(score(text),text)
+    def test_canadabuys_open_tenders(self):
+        cols=['title-titre-eng','referenceNumber-numeroReference','publicationDate-datePublication','tenderClosingDate-appelOffresDateCloture',
+              'tenderStatus-appelOffresStatut-eng','procurementCategory-categorieApprovisionnement','noticeType-avisType-eng',
+              'procurementMethod-methodeApprovisionnement-eng','contractingEntityName-nomEntitContractante-eng',
+              'contactInfoName-informationsContactNom','contactInfoEmail-informationsContactCourriel','tenderDescription-descriptionAppelOffres-eng']
+        def line(title,ref,kind='Request for Proposal',cat='*SRV',method='Competitive - Open bidding'):
+            return [title,ref,'2026-12-11','2026-12-28T14:00:00','Open',cat,kind,method,'Office of the Auditor General (OAG)','Pat Example','pat@example.gc.ca','Build and implement AI agents for business use cases.']
+        import csv as _csv
+        buf=io.StringIO(); w=_csv.writer(buf); w.writerow(cols)
+        for r in [line('AI Agent Development and Implementation','cb-522-44378806'),
+                  line('Web-based Platform for Whole Building Life Cycle Analysis','cb-1-2'),
+                  line('TBIPS - A.1 Application/Software Architect','cb-1-3','Request for Supply Arrangement'),
+                  line('NPP - THS SA - One (1) Computer Website Support','cb-1-4'),
+                  line('Artificial Intelligence-enabled regulatory software solution','cb-1-5','Advance Contract Award Notice','*SRV','Advance contract award notice'),
+                  line('Request for Information (RFI) - AI-Enabled Narrative Risk Platform','cb-1-6','Request for Information'),
+                  line('Airline Fleet Web-based Querying Tool','cb-1-7',cat='*GD')]:
+            w.writerow(r)
+        rows=list(sources.parse(dict(kind='canadabuys'),buf.getvalue().encode('utf-8-sig')))
+        self.assertEqual([r['title'] for r in rows],['AI Agent Development and Implementation','Web-based Platform for Whole Building Life Cycle Analysis'])
+        self.assertEqual(rows[0]['url'],'https://canadabuys.canada.ca/en/tender-opportunities/tender-notice/cb-522-44378806')
+        self.assertNotIn('example.gc.ca',json.dumps(rows)); self.assertNotIn('Pat Example',json.dumps(rows))
+        src=dict(name='CanadaBuys',kind='canadabuys',buyer_board=True)
+        r=rank.assess(rank.normal(dict(rows[0],published=sources.iso(NOW-3600)),src),NOW,CFG)
+        self.assertIsNotNone(r); self.assertEqual(r['countries'],['Canada']); self.assertFalse(r['local'])
     def test_tender_scope(self):
         def tender(title,text,kind='freetender',market='Ireland'):
             src=dict(name='FreeTender',kind=kind,buyer_board=True)

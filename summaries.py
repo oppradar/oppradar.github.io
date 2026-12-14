@@ -176,7 +176,7 @@ FRAME = {
     "want", "wants", "need", "needs", "needed", "help", "helps", "someone",
     "somebody", "this", "that", "it", "its", "who", "tender",
 }
-TENDER_SOURCES = {"contracts finder", "find a tender", "ted", "freetender"}
+TENDER_SOURCES = {"contracts finder", "find a tender", "ted", "freetender", "canadabuys"}
 
 
 def stem(word):

@@ -137,6 +137,8 @@ def atom(items,status,base,title,self_href='feed.xml'):
             summary+=' · Data: FreeTender (freetender.net)'
         if p['source']=='TED':
             summary+=' · Data: TED (ted.europa.eu), shortened'
+        if p['source']=='CanadaBuys':
+            summary+=' · Contains information licensed under the Open Government Licence – Canada'
         entries.append(f"""<entry><id>urn:radar:{p['id']}</id><title>{escape(p['title'])}</title>
 <link href="{escape(p['url'],{'"':'&quot;'})}"/><updated>{p['published']}</updated><published>{p['published']}</published>
 <author><name>{escape(p['source'])}</name></author><summary>{escape(summary)}</summary></entry>""")

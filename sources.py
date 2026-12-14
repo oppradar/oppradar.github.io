@@ -65,6 +65,10 @@ def jobs(cfg,now):
                 endpoint = 'https://api.ted.europa.eu/v3/notices/search?' + url.urlencode(dict(
                     q='buyer-country='+phrase+' AND notice-type IN (cn-standard cn-social pin-cfc-standard) AND publication-date>='+since[:10].replace('-',''),
                     limit=250))
+            elif kind == 'canadabuys':
+                # Government of Canada open data: every open federal tender notice, as one CSV
+                # (Open Government Licence - Canada). The file carries an ETag, so unchanged runs are cheap.
+                endpoint = 'https://canadabuys.canada.ca/opendata/pub/openTenderNotice-ouvertAvisAppelOffres.csv'
             elif kind == 'github':
                 endpoint = 'https://api.github.com/search/issues?' + url.urlencode(dict(
                     q='is:issue is:open no:assignee created:>='+since[:10]+' '+phrase,
@@ -154,9 +158,10 @@ def fetch(endpoint,etag=''):
         headers.pop('If-None-Match',None)
         endpoint=endpoint.split('?')[0]
     with http.build_opener(HTTPSOnly()).open(http.Request(endpoint,data=body,headers=headers),timeout=12) as r:
-        data=r.read(4_000_001)
-        if len(data)>4_000_000:
-            raise ValueError('over 4 MB')
+        cap=12_000_000 if url.urlsplit(endpoint).netloc=='canadabuys.canada.ca' else 4_000_000
+        data=r.read(cap+1)
+        if len(data)>cap:
+            raise ValueError('over %d MB'%(cap//1_000_000))
         return data,r.headers.get('ETag','')
 
 def rss(data):
@@ -347,6 +352,38 @@ def posted_jobs(data,s):
 # Tender titles that describe agency work: websites, CRMs, chatbots, apps and automation.
 TENDER_SCOPE=re.compile(r'\b(?:website|web ?site|web design|web development|web portal|crm|customer relationship management|chatbot|voice assistant|conversational ai|ai conversation\w*|llm|large language model|workflow automation|digital forms?|booking system|client portal|customer portal|mobile app\w*|app development|digital platform)\b',re.I)
 
+# Standing offers, supply arrangements, source lists, information requests and staffing
+# vehicles are not one-off projects an agency can bid on.
+CANADA_SKIP=re.compile(r'\b(?:supply arrangement|standing offer|source list|invitation to qualify|request for information|rfi|advance contract award|temporary help|ths|tsps|sbips|proservices|task-based|resource|resources|consultants? \(\d)',re.I)
+CANADA_AI=re.compile(r'\b(?:ai|artificial intelligence)\b.{0,40}\b(?:agent|assistant|chatbot|voice|solution|platform|tool|implementation|development|software)\b|\b(?:agent|chatbot|voice)\b.{0,20}\b(?:ai|artificial intelligence)\b|\bweb-?based (?:platform|tool|application|portal|system)\b|\b(?:registry|case management|online booking) (?:solution|system|platform)\b',re.I)
+
+def canada_tenders(data):
+    '''Open federal tender notices from CanadaBuys open data. Contact names and emails are never copied.'''
+    text=data.decode('utf-8-sig',errors='replace')
+    for r in csv.DictReader(io.StringIO(text)):
+        title=(r.get('title-titre-eng') or '').strip()
+        ref=(r.get('referenceNumber-numeroReference') or '').strip()
+        kind=(r.get('noticeType-avisType-eng') or '').strip()
+        method=r.get('procurementMethod-methodeApprovisionnement-eng') or ''
+        if not title or not re.fullmatch(r'[A-Za-z0-9-]{4,60}',ref):
+            continue
+        if CANADA_SKIP.search(title) or CANADA_SKIP.search(kind) or 'Competitive' not in method:
+            continue
+        if 'SRV' not in (r.get('procurementCategory-categorieApprovisionnement') or ''):
+            continue  # goods and construction
+        if not (TENDER_SCOPE.search(title) or CANADA_AI.search(title)):
+            continue
+        published=(r.get('publicationDate-datePublication') or '')[:10]
+        closing=(r.get('tenderClosingDate-appelOffresDateCloture') or '')[:10]
+        if not re.fullmatch(r'\d{4}-\d{2}-\d{2}',published) or not re.fullmatch(r'\d{4}-\d{2}-\d{2}',closing):
+            continue
+        buyer=(r.get('contractingEntityName-nomEntitContractante-eng') or '').strip()
+        body=(r.get('tenderDescription-descriptionAppelOffres-eng') or '').strip()
+        yield dict(title=title,text=(buyer+'. ' if buyer else '')+body[:1500],
+                   url='https://canadabuys.canada.ca/en/tender-opportunities/tender-notice/'+ref.lower(),
+                   published=published+'T12:00:00Z',deadline=closing+'T12:00:00Z',inactive=(r.get('tenderStatus-appelOffresStatut-eng') or 'Open')!='Open',
+                   client_budget='',currency='CAD',client_market='Canada')
+
 def parse(s,data):
     kind=s['kind']
     if kind=='rss':
@@ -360,6 +397,9 @@ def parse(s,data):
         return
     if kind=='switchyard':
         yield from posted_jobs(data,s)
+        return
+    if kind=='canadabuys':
+        yield from canada_tenders(data)
         return
     obj=json.loads(data)
     if kind=='freetender':
