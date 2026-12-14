@@ -76,7 +76,7 @@ def jobs(cfg,now):
                 endpoint = 'https://hn.algolia.com/api/v1/search_by_date?' + url.urlencode(params)
             elif kind == 'freelancer':
                 params=dict(query=phrase,limit=100,full_description='true',owner_info='true')
-                page=re.fullmatch(r'page ([1-5])',phrase)
+                page=re.fullmatch(r'(?:all )?page ([1-9]|1[0-5])',phrase)
                 if page:
                     # A keyword-free sweep (for example, every fixed-price project of $1,000 or more
                     # from the six markets), newest first, one page of 100 per entry.
