@@ -718,6 +718,20 @@ class Workflow(unittest.TestCase):
                 ('Small custom web app (MVP): user login, one core feature + admin dashboard','Build a small web app MVP with user login and an admin dashboard.')]):
             r=dict(row(body,link='https://www.freelancer.com/projects/k%d'%i),title=title,client_market='United States',client_budget='Budget: $250 - $750 USD')
             self.assertIsNotNone(rank.assess(rank.normal(r,src),NOW,CFG),title)
+    def test_freelancer_builds_the_old_filters_missed(self):
+        src=dict(name='Freelancer.com',kind='freelancer',buyer_board=True)
+        def fl(title,body,n,budget='Budget: $250 - $750 USD'):
+            r=dict(row(body,link='https://www.freelancer.com/projects/m'+n),title=title,client_market='United States',client_budget=budget)
+            return rank.assess(rank.normal(r,src),NOW,CFG)
+        kept=[('Seeking Existing Salesmsg-Clio Manage API Integration','Connect Salesmsg to Clio Manage so texts log against matters. Recurring syncs must run on their own, with ongoing fixes if the API changes.','Budget: $25 - $50/hr USD'),
+              ('Update my app','My booking app needs its screens updated and two bugs fixed before launch.','Budget: $250 - $750 USD'),
+              ('Build Excel Project Task Tracker','Build an Excel tracker for our project tasks, owners and due dates, with a summary tab.','Budget: $250 - $750 USD'),
+              ('Complete Rideshare Booking & Stripe Payments','Finish our booking system and Stripe payments: hold the fare at checkout and release unpaid holds when a ride is cancelled.','Budget: $250 - $750 USD'),
+              ('Full App Redesign Under NDA','Redesign every screen of our existing mobile app and hand over the new design files.','Budget: $750 - $1500 USD')]
+        for i,(title,body,budget) in enumerate(kept):
+            self.assertIsNotNone(fl(title,body,'k%d'%i,budget),title)
+        self.assertIsNone(fl('Build my website','This is unpaid, but it will be great for your portfolio.','u1'))
+        self.assertIsNone(fl('Ongoing Shopify support','Weekly fixes to my Shopify store, ongoing.','u2','Budget: $15 - $25/hr USD'))
     def test_agency_staffing_and_role_posts_blocked(self):
         src=dict(name='Freelancer.com',kind='freelancer',buyer_board=True)
         def fl(title,body,n,budget='Budget: $750 - $1500 USD'):
