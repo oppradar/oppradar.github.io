@@ -96,6 +96,8 @@ def atom(items,status,base,title,self_href='feed.xml'):
     entries=[]
     for p in items[:60]:
         summary=' · '.join(filter(None,[', '.join(p['amounts']),', '.join(p['categories']),p['excerpt']]))
+        if p['source']=='FreeTender':
+            summary+=' · Data: FreeTender (freetender.net)'
         entries.append(f"""<entry><id>urn:radar:{p['id']}</id><title>{escape(p['title'])}</title>
 <link href="{escape(p['url'],{'"':'&quot;'})}"/><updated>{p['published']}</updated><published>{p['published']}</published>
 <author><name>{escape(p['source'])}</name></author><summary>{escape(summary)}</summary></entry>""")

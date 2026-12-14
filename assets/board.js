@@ -129,7 +129,10 @@ function meta(p){
   const n=el('div','meta');
   if(isNew(p))n.append(el('span','new','New'));
   if(lane(p)!=='market')n.append(el('span','direct',lane(p)==='direct'?'Direct':'Tender'));
-  n.append(el('span','src',p.source));
+  const source=el('span','src');
+  if(p.source==='FreeTender')source.append(link('Data: FreeTender (freetender.net)',p.url));
+  else source.textContent=p.source;
+  n.append(source);
   if(p.countries.length)n.append(el('span','',p.countries.join(', ')));
   const time=el('span','time',ago(p.published));time.title=dateTime(p.published);time.dataset.time=p.published;n.append(time);
   if(p.replies!=null)n.append(el('span','activity',p.replies+' '+(p.marketplace?(p.replies===1?'bid':'bids'):(p.replies===1?'reply':'replies'))));
@@ -239,7 +242,7 @@ function detail(p,keep=false){
     b.setAttribute('aria-pressed',stageOf(p)===k);stages.append(b);
   }
   const brief=el('div','briefText');
-  brief.append(el('h4','','From the listing'),el('p','',p.excerpt.replace(/(^|\s)[#*_`>]+(?=\s|$)/g,'$1').replace(/\*\*/g,'')));
+  brief.append(el('h4','',p.source==='FreeTender'?'Tender summary':'From the listing'),el('p','',p.excerpt.replace(/(^|\s)[#*_`>]+(?=\s|$)/g,'$1').replace(/\*\*/g,'')));
   const tg=tags(p,true);
   const warn=el('div','cautions');
   if(p.deadline)warn.append(el('p','','Tender closes '+dateTime(p.deadline)+'. Check eligibility in the notice.'));
@@ -259,7 +262,7 @@ function detail(p,keep=false){
   };
   notes.append(el('h4','','Notes'),nt);
   const actions=el('div','actions sticky');
-  const view=link('View original',p.url,'primary','ext');view.onclick=()=>markViewed(p.id);
+  const view=link(p.source==='FreeTender'?'View notice':'View original',p.url,'primary','ext');view.onclick=()=>markViewed(p.id);
   actions.append(button('',async()=>{
     const url=p.url;
     if(navigator.share){try{await navigator.share({title:cleanTitle(p.title),url});return}catch(e){if(e.name==='AbortError')return}}
@@ -268,7 +271,9 @@ function detail(p,keep=false){
   actions.children[0].title=actions.children[0].ariaLabel='Share or copy link';
   wrap.append(head,h,cost,stages,brief,tg);
   if(warn.childElementCount)wrap.append(warn);
-  wrap.append(draft,notes);
+  // Formal tenders have their own submission routes.
+  if(!p.deadline)wrap.append(draft);
+  wrap.append(notes);
   box.replaceChildren(wrap,actions);
   const i=current.findIndex(x=>x.id===p.id);
   $('#leadPos').textContent=i>=0?(i+1)+' of '+current.length:'';

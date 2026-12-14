@@ -105,6 +105,8 @@ def reddit_token():
 
 def fetch(endpoint,etag=''):
     headers={'User-Agent':'OpportunityRadar/1.0 (personal feed reader)', 'Accept':'*/*'}
+    if url.urlsplit(endpoint).netloc=='freetender.net':
+        headers['User-Agent']='SwitchyardRadar/1.0 (+https://github.com/oppradar/oppradar.github.io/issues)'
     if url.urlsplit(endpoint).netloc=='oauth.reddit.com':
         headers.update({'User-Agent':os.environ['RADAR_REDDIT_USER_AGENT'],'Authorization':'Bearer '+reddit_token()})
     if etag:
@@ -146,7 +148,7 @@ MARKETS={'GB':'United Kingdom','US':'United States','CA':'Canada','AU':'Australi
 DIGITAL_PROJECT=re.compile(r'\b(?:web ?sites?|web design|web development|web portals?|crm|chatbots?|voice assistants?|(?:accounts payable|business process|workflow|invoice|document) automation|customer relationship management|ai (?:solution|chat|agent|assistant)s?|llms?)\b',re.I)
 
 def free_tenders(obj):
-    # Prefer the earliest issue date and closing time for syndicated notices.
+    # Prefer the earliest issue date for syndicated notices.
     seen=set()
     for item in sorted(obj['items'],key=lambda i:i.get('date_published') or ''):
         t=item.get('_tender') or {}

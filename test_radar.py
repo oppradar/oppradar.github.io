@@ -244,6 +244,10 @@ class Workflow(unittest.TestCase):
             self.assertIsNone(rank.assess(listing(title,brief),NOW,CFG))
         good=listing('Build a CRM workflow','I need a CRM workflow for our digital marketing specialist.')
         self.assertIsNotNone(rank.assess(good,NOW,CFG))
+        for title,brief in [('Wix website build with SEO','I need a Wix developer and SEO specialist to expand my website.'),
+                            ('Finish my Wix website','I need help adding all of my services to the website.'),
+                            ('Upgrade OpenCart','I need help updating my OpenCart store.')]:
+            self.assertIsNotNone(rank.assess(listing(title,brief),NOW,CFG))
         self.assertIsNotNone(rank.assess(listing('Automated machine learning workflow','I need automated reports from my CRM.'),NOW,CFG))
     def test_unique_feed_names(self):
         names=[name for name,_,_ in sources.jobs(CFG,NOW)]

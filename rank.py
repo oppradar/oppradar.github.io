@@ -7,10 +7,10 @@ from sources import clean, canonical, epoch, iso
 SKILLS={
     'Chatbots & voice agents':r'chat ?bots?|ai (?:chat|support|receptionist|phone|calling|sales) ?(?:agent|assistant|bot)?s?|voice (?:agents?|ai|bots?|assistant)|vapi|retell|bland\.ai|whatsapp (?:bot|automation|ai|chatbot)|customer (?:support|service) (?:bot|ai|automation)|conversational ai|chatbase|botpress|voiceflow|manychat|ai assistant',
     'Workflow automation':r'automat(?:e|es|ed|ing|ion|ions)|airtable|bubble\.io|weweb|activepieces|n8n|make\.com|integromat|zapier|power automate|rpa|uipath|pipedream|activepieces|apps script|webhooks?|api integrations?|integrat\w+ (?:with|between|our|my)|sync\w* (?:data|between)',
-    'CRM & sales':r'customer relationship management|crm|hubspot|salesforce|gohighlevel|go ?high ?level|ghl|pipedrive|zoho|close\.io|follow.up (?:emails?|sequences?|automation)|lead (?:nurtur\w*|routing|follow.up)|booking (?:system|automation|bot)|appointment (?:booking|scheduling) (?:system|automation|bot)|email (?:sequences?|automation)|outreach automation|calendly',
+    'CRM & sales':r'customer relationship management|crm|odoo|hubspot|salesforce|gohighlevel|go ?high ?level|ghl|pipedrive|zoho|close\.io|follow.up (?:emails?|sequences?|automation)|lead (?:nurtur\w*|routing|follow.up)|booking (?:system|automation|bot)|appointment (?:booking|scheduling) (?:system|automation|bot)|email (?:sequences?|automation)|outreach automation|calendly',
     'AI agents & integrations':r'ai agents?|agentic|llms?|gpt\S*|openai|chatgpt|claude|anthropic|gemini|langchain|langgraph|llamaindex|crewai|rag|retrieval.augmented|knowledge base|vector (?:database|db|store)s?|embeddings?|fine.tun\w*|mcp|custom gpts?|ai (?:integration|automation|workflow|tool|solution|app|feature|system|model|development)s?|generative ai|gen ?ai',
     'Lead gen & scraping':r'scrap\w+|crawl\w+|lead (?:scrap\w*|discovery|enrichment|generation (?:tool|system|automation|bot))|enrich\w*|apollo\.io|clay\.com|phantombuster|linkedin automation|prospect\w* automation',
-    'Websites':r'web portals?|web ?sites?|landing pages?|web ?designers?|web design|web developers?|web development|web apps?|website designers?|wordpress|shopify|squarespace|wix|webflow|woocommerce|online booking|booking page|online store|ecommerce site|elementor|kajabi|bigcommerce',
+    'Websites':r'web portals?|web ?sites?|landing pages?|web ?designers?|web design|web developers?|web development|web apps?|website designers?|wordpress|shopify|squarespace|wix|webflow|woocommerce|online booking|booking page|online store|ecommerce site|elementor|kajabi|bigcommerce|opencart|cubecart|magento|prestashop|drupal|joomla|gravity forms',
     'Documents & data':r'(?:pdf|invoice|receipt|document|contract|form)s? (?:extract\w*|pars\w*|processing|automation|reader)|ocr|data extraction|report(?:ing)? automation|automated reports?|dashboard automation|spreadsheet automation|google sheets? automation'
 }
 MANUAL=r'\b(?:data entry|retyp\w*|copy[ -]paste|virtual assistant|cold call\w*|telemarket\w*|appointment setters?|sales reps?|setters?|ugc|voice ?over|voice actors?|video edit\w*|logo|graphic design\w*|ai training|conversation partner|annotat\w+|data labell?ing|promo video|video (?:production|creation)|animation)\b'
@@ -79,7 +79,7 @@ MARKET_CODES={'United States':'US','United Kingdom':'UK','Australia':'Australia'
 REVIEW_FARM=re.compile(r'\b(?:fake|bogus|fraudulent|paid|fabricated|bulk|one.star|five.star|[15].star|negative|bad|positive)\s+(?:google\s+|trustpilot\s+)?reviews?\b')
 REVIEW_ACTION=re.compile(r'\b(?:write|add|submit|give|buy|purchase|post|publish|provide|leave|generate|pay for|need|want)\s+(?:me\s+)?(?:\d+\s+)?(?:new\s+)?(?:fake|bad|good|negative|positive|one.star|five.star|[15].star|paid|bulk|google|trustpilot|yelp)(?:\s+\w+){0,2}\s+reviews?\b')
 UNRELATED=re.compile(r'\b(?:photoshop|photo (?:editing|retouch\w*)|translat(?:or|ion)s?|interpreters?|proofread\w*|english.to.\w+|sales closer|sales representative|appointment setter|virtual assistant (?:for|needed)|(?:tiktok|youtube) videos?|lead list|ai quality analyst|new job opening|manual (?:data|image)|brand ambassador|email deliverability|cold email campaign|growth & sales|marketing setup|ads manager|influencers?|nft marketplace|resell\w*|crypto trading)\b')
-TECH_TASK=re.compile(r'\b(?:api|plugins?|web ?app|integration|workflow|chatbot|voice agent|automation|automate|n8n|zapier|software|dashboard)\b')
+TECH_TASK=re.compile(r'\b(?:website (?:design|build|redesign|development)|(?:build|develop|redesign) (?:a |my |our )?website|api|plugins?|web ?app|integration|workflow|chatbot|voice agent|automation|automate|n8n|zapier|software|dashboard)\b')
 NON_CLIENT=re.compile(r'\b(?:join our team|we are recruiting|open to (?:freelance|new projects)|apply for this (?:position|role)|resell(?:ing|ers?)? (?:our|an?|the)|job opening|job alert|join (?:us|the team) as|seeking employment|candidate must reside|american citizens only|open to work|revenue.shar(?:e|ing)|i offer (?:web|app)|dm for (?:pricing|rates)|agency partners?:)\b')
 PHYSICAL=re.compile(r'\b(?:mechanical design|wash,? rinse|machine assembly|fabricate (?:a|an|the)|industrial machinery|circuit boards?|motorised|motorized|hydraulics?|conveyor|wiring diagram|factory equipment|electromechanical)\b')
 NEGATED=re.compile(r"\b(?:do not|don.t|no|without|avoid|never|must not|cannot)\s+(?:(?:want|use|allow|using|any|need|include)\s+){0,3}(?:ai(?: tools?)?|chatgpt|automated|automation|generative ai|bots?)(?:\s+(?:or|and)\s+(?:ai|automation|automated|chatgpt))?\b")
@@ -147,7 +147,11 @@ def assess(post,now,cfg):
     words=NEGATED.sub(' ',TAGS.sub(')',t))
     if not relevant(head,words,post['kind']):
         return None
-    if any(re.search(pattern,t) for pattern in [EXCLUDE,RISK,SALARY]) or re.search(SELL,t[:250]):
+    pitch=t[:250]
+    if post['kind']=='freelancer':
+        # Buyers often describe a Services page they want built.
+        pitch=re.sub(r'\b(?:adding|displaying|listing|showcasing|describing|showcase|list|display) (?:all )?(?:of )?my services\b','',pitch)
+    if any(re.search(pattern,t) for pattern in [EXCLUDE,RISK,SALARY]) or re.search(SELL,pitch):
         return None
     if post.get('require') and not re.search(post['require'],t):
         return None
@@ -175,7 +179,7 @@ def assess(post,now,cfg):
     skills=[k for k,v in SKILLS.items() if re.search(r'\b(?:'+v+r')\b',words)]
     if post['source']=='Bubble' and re.search(r'\b(?:my app|finishing app|build an app|help with (?:an |the )?app)\b',words) and not skills:
         skills=['Websites']
-    if re.search(OFFTOPIC,head) and not re.search(r'\b(?:build|develop\w*|redesign|automat\w*|chatbot|crm|integrat\w*|app|platform|portal)\b',head):
+    if re.search(OFFTOPIC,head) and not re.search(r'\b(?:build|develop\w*|redesign|automat\w*|chatbot|crm|integrat\w*|app|platform|portal|workflow)\b',head):
         return None  # marketing or other non-build work
     if re.search(HARDWARE,t):
         return None  # industrial and hardware automation, not agency work
