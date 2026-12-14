@@ -85,7 +85,7 @@ function start() {
       void main(){
         vec2 c = gl_PointCoord - 0.5; float d = length(c);
         float core = 1.0 - smoothstep(0.02, 0.2, d);
-        float halo = (1.0 - smoothstep(0.0, 0.5, d)) * 0.55;
+        float halo = (1.0 - smoothstep(0.0, 0.5, d)) * 0.4;
         float a = (core + halo) * vAlpha * glow;
         if (a < 0.01) discard;
         gl_FragColor = vec4(mix(vTint, vec3(1.0), core * 0.45), a);
@@ -131,12 +131,12 @@ function start() {
     const now = Date.now(), items = feed().items.filter(p => now - Date.parse(p.published) < 72 * 3600e3).slice(0, 70);
     const pos = [], size = [], phase = [], tint = [], idx = [];
     lightIds = []; lightXY = [];
-    const warm = new Color('#fa632b'), cool = new Color(dark() ? '#e9f4ff' : '#1d5a8f');
+    const warm = new Color('#fa632b'), cool = new Color(dark() ? '#e9f4ff' : '#3577b4');
     items.forEach((p, i) => {
       const spot = freeSpot(p.id); if (!spot) return;
       const age = (now - Date.parse(p.published)) / 3600e3, fresh = age < 6;
       pos.push(spot[0], -spot[1], 0);
-      size.push((fresh ? 24 : 17) + (p.marketplace ? 0 : 6) + Math.min(8, (p.budget_usd || 0) / 300));
+      size.push((fresh || !p.marketplace ? 22 : 13) + Math.min(6, (p.budget_usd || 0) / 400));
       phase.push(hash('p' + p.id) * 3);
       const c = fresh || !p.marketplace ? warm : cool; tint.push(c.r, c.g, c.b);
       idx.push(lightIds.length); lightIds.push(p.id); lightXY.push(spot);
