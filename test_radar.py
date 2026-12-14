@@ -160,6 +160,17 @@ class Readers(unittest.TestCase):
         self.assertIn('Budget: $250 - $750 USD. Client location: Austin, United States.',rows[0]['text'])
         p=rank.assess(rank.normal(rows[0],dict(src,buyer_board=True)),NOW,CFG)
         self.assertEqual((p['countries'],p['local'],p['amount_mentions'][0]),(['US'],True,'$250 - $750'))
+    def test_freelancer_uses_only_the_page_sweeps(self):
+        """The keyword-free sweeps list every open project from the six markets, so the keyword
+        searches were removed: in a measured run every project they returned was already in the sweep."""
+        fl=[s for s in CFG['sources'] if s['kind']=='freelancer' and s.get('enabled',True)]
+        queries=[q for s in fl for q in s['queries']]
+        self.assertTrue(queries)
+        self.assertTrue(all(re.fullmatch(r'(?:all )?page [0-9]+',q) for q in queries),queries)
+        self.assertEqual(sum(q.startswith('all page') for q in queries),13)
+        jobs=[u for _,s,u in sources.jobs(CFG,NOW) if s['kind']=='freelancer']
+        self.assertEqual(len(jobs),len(queries))
+        self.assertTrue(all('query=&' in u or u.endswith('query=') for u in jobs))
     def test_freelancer_high_budget_sweep(self):
         s=next(x for x in CFG['sources'] if x['kind']=='freelancer' and x.get('params'))
         urls=[u for n,src,u in sources.jobs(dict(CFG,sources=[s]),NOW)]
