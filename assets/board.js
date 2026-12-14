@@ -310,6 +310,7 @@ function sources(){
   }
   const note=el('p','hint','Counts include smaller projects. Contains public sector information licensed under the ');
   note.append(link('Open Government Licence v3.0','https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/'),'.');
+  note.append(' Additional public notices come from ',link('FreeTender','https://freetender.net/'),'. Check the buyer’s original deadline and eligibility criteria.');
   show('Source status',intro,rows,note);
 }
 function shortcuts(){show('Keyboard shortcuts',$('.keys dl').cloneNode(true))}
@@ -366,9 +367,11 @@ function sorted(items){
   const out=[],seen=new Set();
   while(items.length){
     let i=0;
-    if(out.length%4===1&&seen.has(items[0].source)){
+    // Bring distinct sources into the first screenful and keep every match.
+    // Later pages resume the gentler rotation. Explicit sorts bypass this.
+    if((out.length<15?out.length%3===1:out.length%4===1)&&seen.has(items[0].source)){
       i=items.findIndex(p=>!seen.has(p.source));
-      if(i<0)i=items.findIndex(p=>p.source!==out.at(-1).source);
+      if(i<0)i=items.findIndex(p=>p.source!==items[0].source&&p.source!==out.at(-1).source);
     }
     // When similar marketplace requests cluster, feature another service from the same day.
     if(i===0&&out.length>=2&&state.lane!=='direct'){

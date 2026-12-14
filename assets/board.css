@@ -66,7 +66,7 @@ header{background:var(--card);position:sticky;top:0;z-index:8;border-bottom:1px 
 .pulse i{display:inline-block;width:8px;height:8px;border-radius:50%;background:#0a8a62;box-shadow:0 0 0 0 #0a8a6299;animation:pingGreen 2s var(--ease) infinite}
 .pulse.off i{background:#bd440d;animation:none;box-shadow:0 0 0 4px #d9541126}
 h1{margin:18px 0 10px;font-size:clamp(2.8rem,5.2vw,4.9rem);font-weight:660;line-height:1.06;letter-spacing:-.066em}
-.intro p{margin:0;font-size:clamp(1rem,1.3vw,1.17rem);letter-spacing:-.012em;font-weight:480;color:#253f51;max-width:34em}
+.intro p{margin:0;text-wrap:balance;font-size:clamp(1rem,1.3vw,1.17rem);letter-spacing:-.012em;font-weight:480;color:#253f51;max-width:34em}
 .ticker{margin-top:20px;min-height:40px}
 .tick{max-width:100%;gap:10px;font-size:.89rem;font-weight:520;color:#18374d;background:#ffffffa6;backdrop-filter:blur(8px);border-radius:12px;padding:8px 14px 8px 8px;box-shadow:0 6px 18px -10px #10294260;animation:tickIn .55s var(--ease) both;text-align:left}
 .tick .label{flex:none;font-size:.72rem;font-weight:760;letter-spacing:.06em;text-transform:uppercase;color:#fff;background:var(--orange);padding:3px 8px;border-radius:7px}
@@ -328,7 +328,6 @@ textarea{resize:vertical;line-height:1.55;font-size:.93rem;min-height:84px}
 /* Responsive */
 @media(min-width:1570px){.hero:before{background-size:max(100%,1650px) auto;background-position:50% 10%}.hero .wrap{min-height:420px}}
 @media(max-width:1180px){
-.layout{grid-template-columns:1fr}
 .layout{grid-template-columns:minmax(0,1fr);gap:10px}
 #overview{display:flex;margin:12px 0 4px;color:var(--body);font-size:.88rem;padding:7px 0}
 #overview svg{width:17px;height:17px}
@@ -355,6 +354,7 @@ h1{font-size:clamp(2.35rem,5.8vw,3.1rem);max-width:92%}
 .order span{display:none}.order .chev{display:none}.order{width:38px;justify-content:center;background:var(--card);border-radius:9px;border:1px solid var(--rule)}
 .tile{width:42px;height:42px}.tile svg{height:22px;width:22px}
 .rail{grid-template-columns:1fr}
+.rail .card:has(#markets){grid-row:1}
 }
 @media(max-width:650px){
 .wrap{width:92%}.bar{min-height:58px}.bar nav{gap:6px}
@@ -368,9 +368,11 @@ h1{font-size:clamp(2.35rem,5.8vw,3.1rem);max-width:92%}
 .hero:before{background-size:660px auto;background-position:80% bottom;mask-image:linear-gradient(to bottom,transparent 0,transparent calc(100% - 219px),#000 calc(100% - 175px))}
 .hero:after{background:linear-gradient(90deg,#c3e0ed 0%,#c3e0edf0 22%,#c3e0ed00 68%)}
 .intro{width:76%}
+.signal.on{opacity:.48}
+.ticker .tick{max-width:100%}
 h1{font-size:clamp(2rem,8vw,2.6rem);line-height:1.01;letter-spacing:-.062em;margin:14px 0 9px}
 .intro p{font-size:.89rem;max-width:80%;line-height:1.38}
-.pulse{font-size:.78rem;padding:5px 11px 5px 9px}
+.pulse{font-size:.78rem;padding:5px 11px 5px 9px;white-space:nowrap}
 .ticker{margin-top:14px;max-width:118%}
 .tick{font-size:.8rem;padding:6px 10px 6px 6px;gap:8px}.tick .w{display:none}.tick .t{max-width:15em}
 .search{height:auto;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 12px;padding:0 12px 10px;margin-top:-34px;border-radius:15px}
@@ -413,12 +415,12 @@ footer{justify-content:center;flex-direction:column;padding-bottom:32px;margin-t
 form{grid-template-columns:1fr}
 }
 @media(max-width:480px){
-.hero:before{background-size:570px auto;background-position:72% bottom;mask-image:linear-gradient(transparent 30%,#000 34%)}
+.hero:before{background-size:570px auto;background-position:72% bottom;mask-image:linear-gradient(transparent calc(100% - 190px),#000 calc(100% - 150px))}
 .intro{width:80%}.intro p{max-width:88%;text-wrap:balance}
 #lanes{gap:12px}#lanes button{font-size:.83rem}
 }
 @media(max-width:380px){.logo{height:20px}.hero:before{background-position:72% bottom}#lanes{gap:10px}#lanes button{font-size:.79rem}.intro p{font-size:.83rem}}
-@media(max-width:360px){.intro h1{font-size:1.85rem}#lanes button{font-size:.74rem}}
+@media(max-width:360px){.pulse{font-size:.7rem;gap:6px}.intro h1{font-size:1.85rem}#lanes button{font-size:.74rem}}
 @media(max-width:650px){.dark .hero:after{background:linear-gradient(90deg,#0c243cef,#102739ba 44%,#1027391f 88%)}}
 @media(max-width:500px){
   .bar .views button{padding-inline:8px}

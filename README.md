@@ -43,11 +43,12 @@ Markets: posts must be in English. Freelancer.com projects are kept only when th
 
 Sources:
 
-* Freelancer.com's official public API: 22 core searches every 15 minutes (websites, WordPress, Shopify, landing pages, chatbots, AI receptionists, voice and AI agents, automation, n8n, Zapier, Make, GoHighLevel, CRM, HubSpot, API integration, scraping, OpenAI, Google Sheets automation, booking systems) and 20 more every 45 minutes (answering services, virtual receptionists, appointment booking, WhatsApp bots, Twilio, Vapi, Voiceflow, Airtable, Bubble, Webflow, Wix, Squarespace, Calendly, lead follow-up, email automation, Pipedrive, Salesforce, Power Automate, ChatGPT integration, AI voice).
-* Bluesky search for 28 buyer phrases such as "need a new website", "looking for a web designer" and "who built your website". No login needed.
+* Freelancer.com's official public API: 22 core searches every 15 minutes (websites, WordPress, Shopify, landing pages, chatbots, AI receptionists, voice and AI agents, automation, n8n, Zapier, Make, GoHighLevel, CRM, HubSpot, API integration, scraping, OpenAI, Google Sheets automation, booking systems) and 20 more every 45 minutes (answering services, virtual receptionists, appointment booking, WhatsApp bots, Twilio, Vapi, Voiceflow, Airtable, Bubble, Webflow, Wix, Squarespace, Calendly, lead follow-up, email automation, Pipedrive, Salesforce, Power Automate, ChatGPT integration, AI voice). Another 42 hourly searches cover specific tools and deliverables. Each API request can return up to 100 projects before filtering.
+* Bluesky searches for 28 core buyer phrases and 43 hourly variations such as "need a new website", "looking for a web designer" and "who built your website". No login needed.
 * Community boards and feeds including n8n, Make, Bubble, UiPath, Airtable, Zapier, WeWeb, Ghost, Shopify, Webflow, WordPress, Hacker News and Mastodon.
 * n8n's "Help me build my workflow", Activepieces' marketplace and Latenode's partner board, kept only when a post offers payment ("happy to pay", "budget is", a price, "looking to hire").
 * UK Contracts Finder open notices marked suitable for SMEs, with matching titles and future deadlines. Applicants should verify framework restrictions. Contains public sector information licensed under the [Open Government Licence v3.0](https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/).
+* [FreeTender](https://freetender.net/developers) public JSON feeds for IT in all six markets and professional services in the UK. Only matching projects with a named buyer and a closing date are eligible. Grants, market research and stated values above one million in the original currency are excluded. Where the publisher supplies only a calendar date, Radar uses midnight UTC for age calculations. Check the original notice before bidding.
 * Reddit remains off pending approved access. X, LinkedIn and Facebook are outside the public feed.
 
 ### Reddit

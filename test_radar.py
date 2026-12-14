@@ -233,6 +233,18 @@ class Workflow(unittest.TestCase):
             self.assertFalse(list(sources.free_tenders(dict(items=[dict(entry,_tender=dict(meta,**edit))]))))
         for edit in (dict(url='https://example.com/'),dict(title='Office equipment supply')):
             self.assertFalse(list(sources.free_tenders(dict(items=[dict(entry,**edit)]))))
+    def test_deliverable_filter(self):
+        src=dict(name='Freelancer.com',kind='freelancer',buyer_board=True)
+        def listing(title,body):
+            return rank.normal(dict(row(body),title=title,client_market='Australia',client_budget='$500 AUD'),src)
+        for title,brief in [('Radio spot','Please ask listeners to visit our website.'),
+                            ('Grow my business','I need a social media manager for my website.'),
+                            ('Build automated sorting machine','I need help with automation.'),
+                            ('Classify tax expenses','I need accounting support, no automation.')]:
+            self.assertIsNone(rank.assess(listing(title,brief),NOW,CFG))
+        good=listing('Build a CRM workflow','I need a CRM workflow for our digital marketing specialist.')
+        self.assertIsNotNone(rank.assess(good,NOW,CFG))
+        self.assertIsNotNone(rank.assess(listing('Automated machine learning workflow','I need automated reports from my CRM.'),NOW,CFG))
     def test_unique_feed_names(self):
         names=[name for name,_,_ in sources.jobs(CFG,NOW)]
         self.assertEqual(len(set(names)),len(names))

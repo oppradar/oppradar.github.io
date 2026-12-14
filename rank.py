@@ -87,10 +87,16 @@ SOCIAL_OFFER=re.compile(r'\b(?:you need|need a website\?|why (?:do |does )?(?:yo
 PROJECT=re.compile(r'\b(?:hire|build|implement|looking for|set ?up|fix|launch|redesign|one.off|scope|consultant|contractor|project|freelanc\w*|recommend|workflow|process automation|need (?:a|an|to|some|help)|my (?:business|company)|our (?:company|business)|fixed.price)\b')
 
 def relevant(head,words,kind):
-    if re.search(r'\b(?:flyer distribution|hand out flyers|rod feeder|wig.care machine|ai trainers?|youtube editing|faceless youtube|business partner wanted|(?:cto|coo|chief technology officer) (?:for|wanted|needed)|engineer for growing team|free (?:open.source )?(?:workflow|template|tutorial)|tor browser|ai mentor for)\b',head):
+    if re.search(r'\b(?:flyer distribution|hand out flyers|(?:industrial|rod|mill|mechanical) feeder|(?:automated|automatic) (?:[\w-]+ ){0,3}machine(?! learning)|ai trainers?|youtube editing|faceless youtube|business partner wanted|(?:cto|coo|chief technology officer) (?:for|wanted|needed)|(?:engineer|developer) (?:for|to join) (?:our |a )?growing team|free (?:open.source )?(?:workflow|template|tutorial)|tor browser|ai mentor for)\b',head):
         return False
     if re.search(r'\b(?:buy|purchase|rent) (?:a |an )?(?:team )?(?:seat|account) for\b',words):
         return False
+    # A website can be the advertising destination, not the requested work.
+    if kind=='freelancer':
+        if re.search(r'\b(?:live coaching|website artwork|sales boost|radio (?:ad|spot|commercial)|psa radio|tax expenses|teach me|trading (?:bot|strategy)|ninjatrader|training traffic|social media management|influencer campaign)\b',head):
+            return False
+        if not TECH_TASK.search(head) and re.search(r'\b(?:digital marketing (?:and growth|specialist|expert)|performance marketing|seo specialist|social media manager|amazon fba|increase (?:my|our|the) website traffic|traffic to my landing page)\b',words[:350]):
+            return False
     if kind in ('bluesky','mastodon') and re.search(r'\b(?:new client request|looking for a sponsor|clients asked for|i saw your post|looking for job leads|we.re hiring for|our open roles)\b',words):
         return False
     if re.search(r'\b(?:\d+\s+(?:fake |bad |positive |negative |one.star |five.star |[15].star )?(?:google |trustpilot |yelp )?reviews? (?:needed|wanted|required)|review bomb\w*|fake (?:google |trustpilot )?reviews? (?:needed|wanted|required))\b',head):
@@ -257,6 +263,10 @@ def assess(post,now,cfg):
         request=re.search(r"(?i)(?:^|(?<=[.!?…])\s+)((?:anyone|can anyone|could anyone|we need|i need|i.m looking|we.re looking)\b[^?!]+[?!]?)",body)
         summary=request[1] if request else body
         title=summary if len(summary)<=120 else summary[:117].rsplit(' ',1)[0]+'…'
+    if skills and re.fullmatch(r'https?://\S+',title):
+        # Some clients only put a reference link in the title.
+        title=re.split(r'https?://|[.!?]\s',body,1)[0].strip()[:100]
+        title=re.sub(r'\s+(?:similar (?:in style and structure )?to|like)$','',title,flags=re.I) or skills[0]
     match=MONEY.search(content) or re.search(PAID,content,re.I)
     excerpt=content[max(0,match.start()-80):match.end()+110] if match else content[:190]
     return dict(id=post['id'],source=post['source'],url=post['url'],title=title,countries=where,local=local,currency=currency,brief=short_brief(title,body),deadline=post.get('deadline'),
@@ -268,7 +278,7 @@ def fingerprint(post):
     # Do not collapse unrelated short titles or different comments with similar headings.
     text=' '.join((post['text'] or post['title']).casefold().split())
     if post.get('kind')=='freetender':
-        # Some notices are syndicated twice. Keep the original publication.
+        # Match identical notices even if two feeds give different links.
         return ('tender',post['title'].casefold(),text,post['deadline'][:10])
     if post.get('kind')=='freelancer':
         # Reposts can change price or bid count without changing the brief.
