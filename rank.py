@@ -41,6 +41,13 @@ def categorise(head,words):
 GAMES=re.compile(r'\b(?:roblox|unreal engine|ue[45](?:\.\d+)?|unity (?:game|3d|developer)|game (?:dev\w*|design\w*|mod\w*|server|animation|intro)|games?|minecraft|fivem|metahuman|blender|3d (?:model\w*|artist|animat\w*|character\w*|printing)|vtuber|trading (?:bot|algorithm|strategy)|metatrader|mt[45]|expert advisor|pine ?script|tradingview|crypto\w*|memecoin|smart contracts?|blockchain|web3|defi|nfts?|solana|ethereum|hyperliquid)\b')
 # Headline phrases seen on support, testing, sales and admin tasks that mention apps or databases.
 NOT_BUILD=re.compile(r'\b(?:usability (?:review|test\w*)|beta test\w*|app testers?|testers? (?:needed|wanted)|password recovery|insurance quotes|device setup|christmas cards?|enter [\w ]{0,25}addresses|address entry|growth (?:operator|lead|manager|hacker)|customer growth|marketing (?:lead|manager|specialist)|dialer|manual calling|manual [\w ]{0,30}collection|partnership|anti-?snoring|(?:senior|principal|staff|lead) [\w/ ]{0,25}(?:engineer|architect)s?\b(?! to))\b')
+# Headlines for work that is not a client build: essays, manuscripts, review posting,
+# home IT setup, app or site testing, lead lists, ongoing admin roles and marketing hires.
+NOT_PROJECT=re.compile(r'\b(?:essays?|manuscripts?|beta.reading|ghostwrit\w*|thesis|dissertation|review posting|wi-?fi|starlink|apple mail|icloud|keychain|microsoft 365|office 365|youtube links?|adobe photoshop|photoshop (?:actions?|droplets?)|lead lists?|(?:crm )?administrators?|marketers?|promoters?|(?:weekly|monthly|ongoing|daily) (?:[\w&+-]+ ){0,3}(?:support|management|maintenance))\b|^(?:weekly|monthly|ongoing|daily)\b|^(?:test|testing)\b[^.]{0,40}\b(?:apps?|web ?sites?|sites?)\b')
+AGENCY_ROLE=re.compile(r'\bagency looking for an? (?:experienced )?[\w &/+-]{0,30}(?:specialist|manager|strategist|coordinator)\b')
+# Marketing headlines are junk unless they also name something to build or automate.
+MARKETING_HEAD=re.compile(r'\bmarketing\b')
+MARKETING_BUILD=re.compile(r'\b(?:automation|platform|intelligence|dashboard|software|tools?|crm|integration|workflow|build|develop\w*)\b')
 # Agencies recruiting developers for their own clients: staffing, not a client brief.
 # Real estate, travel, insurance and care agencies are client businesses, so they stay.
 AGENCY_HIRE=re.compile(r'\b(?:developers?|engineers?|specialists?|experts?|builders?|freelancers?|contractors?|va|partners?)\b[^.!?]{0,60}\b(?:for|join) (?:a|an|our|my) (?!(?:[\w-]+ ){0,3}?(?:real estate|estate|property|letting|insurance|travel|staffing|recruitment|employment|talent|model\w*|care|nursing|home care|tutoring|immigration|marriage|adoption|funeral)\b)(?:[\w-]+ ){0,3}agency\b|\bwhite.?label\b|\bsubcontract\w*\b|\boverflow (?:work|projects)\b')
@@ -121,7 +128,7 @@ REVIEW_ACTION=re.compile(r'\b(?:write|add|submit|give|buy|purchase|post|publish|
 UNRELATED=re.compile(r'\b(?:photoshop|photo (?:editing|retouch\w*)|translat(?:or|ion)s?|interpreters?|proofread\w*|english.to.\w+|sales closer|sales representative|appointment setter|virtual assistant (?:for|needed)|(?:tiktok|youtube) videos?|lead list|ai quality analyst|new job opening|manual (?:data|image)|brand ambassador|email deliverability|cold email campaign|growth & sales|marketing setup|ads manager|influencers?|nft marketplace|resell\w*|crypto trading)\b')
 TECH_TASK=re.compile(r'\b(?:website (?:design|build|redesign|development)|(?:build|develop|redesign) (?:a |my |our )?website|api|plugins?|web ?app|integration|workflow|chatbot|voice agent|automation|automate|n8n|zapier|software|dashboard)\b')
 NON_CLIENT=re.compile(r'\b(?:join our team|we are recruiting|open to (?:freelance|new projects)|apply for this (?:position|role)|resell(?:ing|ers?)? (?:our|an?|the)|job opening|job alert|join (?:us|the team) as|seeking employment|candidate must reside|american citizens only|open to work|revenue.shar(?:e|ing)|i offer (?:web|app)|dm for (?:pricing|rates)|agency partners?:)\b')
-PHYSICAL=re.compile(r'\b(?:mechanical design|wash,? rinse|machine assembly|fabricate (?:a|an|the)|industrial machinery|circuit boards?|motorised|motorized|hydraulics?|conveyor|wiring diagram|factory equipment|electromechanical)\b')
+PHYSICAL=re.compile(r'\b(?:licensed (?:professional )?engineer|crawlspace|mechanical design|wash,? rinse|machine assembly|fabricate (?:a|an|the)|industrial machinery|circuit boards?|motorised|motorized|hydraulics?|conveyor|wiring diagram|factory equipment|electromechanical)\b')
 NEGATED=re.compile(r"\b(?:do not|don.t|no|without|avoid|never|must not|cannot)\s+(?:(?:want|use|allow|using|any|need|include)\s+){0,3}(?:ai(?: tools?)?|chatgpt|automated|automation|generative ai|bots?)(?:\s+(?:or|and)\s+(?:ai|automation|automated|chatgpt))?\b")
 SOCIAL_OFFER=re.compile(r'\b(?:you need|need a website\?|why (?:do |does )?(?:you|every)|available now|i can (?:help|build)|i offer|accepting (?:new )?clients|check out my|limited (?:slots|offer)|we provide|our team can|our solution|seeking clients|now booking)\b')
 PROJECT=re.compile(r'\b(?:hire|build|implement|looking for|set ?up|fix|launch|redesign|one.off|scope|consultant|contractor|project|freelanc\w*|recommend|workflow|process automation|need (?:a|an|to|some|help)|my (?:business|company)|our (?:company|business)|fixed.price)\b')
@@ -204,7 +211,7 @@ def assess(post,now,cfg):
     pitch=t[:250]
     if post['kind'] in ('freelancer','pph'):
         # Buyers often describe a Services page they want built.
-        pitch=re.sub(r'\b(?:adding|displaying|listing|showcasing|describing|showcase|list|display) (?:all )?(?:of )?my services\b','',pitch)
+        pitch=re.sub(r'\b(?:adding|displaying|listing|showcasing|describing|presents?|presenting|highlighting|showcase|list|display) (?:all )?(?:of )?my services\b|\bunderstand what i offer\b','',pitch)
     if any(re.search(pattern,t) for pattern in [EXCLUDE,RISK,SALARY]) or re.search(SELL,pitch):
         return None
     if post.get('require') and not re.search(post['require'],t):
@@ -245,6 +252,8 @@ def assess(post,now,cfg):
         return None  # agencies staffing their own client work
     if NOT_BUILD.search(head):
         return None
+    if post['kind'] in ('freelancer','pph') and (NOT_PROJECT.search(head) or (MARKETING_HEAD.search(head) and not MARKETING_BUILD.search(head)) or AGENCY_ROLE.search(words[:300])):
+        return None  # essays, home IT, testing and marketing hires, not client builds
     if skills[:1]==['Apps & software'] and not (SKILL_RE['Apps & software'].search(head) or re.search(r'\b(?:apps?|application|platform|portal|api|software|system|saas|mvp|tracker|dashboard|ipad|iphone|android|ios)\b',head)):
         return None  # "app" or "database" only in the body is too weak for software work
     if post['kind'] in ('freelancer','pph') and skills in (['Websites'],['Online stores']) and not BUILD_SCOPE.search(head):

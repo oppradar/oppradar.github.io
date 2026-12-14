@@ -622,6 +622,35 @@ class Workflow(unittest.TestCase):
         self.assertIsNone(rank.assess(rank.normal(ongoing,src),NOW,CFG))
         fixed=dict(hourly,client_budget='Budget: $750 - $1500 USD',url='https://www.freelancer.com/projects/y')
         self.assertIsNotNone(rank.assess(rank.normal(fixed,src),NOW,CFG))
+    def test_freelancer_non_projects_dropped(self):
+        src=dict(name='Freelancer.com',kind='freelancer',buyer_board=True)
+        def fl(title,body,n):
+            r=dict(row(body,link='https://www.freelancer.com/projects/'+n),title=title,client_market='United States',client_budget='Budget: $250 - $750 USD')
+            return rank.assess(rank.normal(r,src),NOW,CFG)
+        junk=[('Argumentative Essay on AI and Emotional Bonds','I need a 1500 word argumentative essay on AI chatbots and emotional bonds for my course.'),
+              ('Insightful Human Beta Reading for "Sun Across The Floorboards" Manuscript','I need a beta reader to read my novel manuscript and send notes on the story and characters.'),
+              ('US TikTok Shop Marketing','I need an expert to market my TikTok shop and grow sales for my online store website.'),
+              ('Growth Marketer & Promoter Needed for Dating Website','Looking for a marketer to promote and grow users on my dating website.'),
+              ('Online Store Management & Marketing','Manage and market my website that acts as an online store, with SEO and social media.'),
+              ('Australian Website Review Posting','Post reviews on my website from real customers in Australia, around 20 posts.'),
+              ('On-site Wi-Fi router setup on Starlink','I need someone on site to set up a Wi-Fi router on my Starlink dish, about 1 hour.'),
+              ('Test Mobile App Across Android/Apple Phones','I need people to install my mobile app on several phones and report any bugs they find.'),
+              ('Apple Mail and iCloud Keychain Setup','Set up my email accounts in Apple Mail on my new Mac and tidy my website passwords in the keychain.'),
+              ('Build Enterprise Engineering Lead Lists','Build a list of engineering leads for our website sales team.'),
+              ('Weekly Salesforce and Shopify Support','I need ongoing weekly support to fix my Shopify store and Salesforce sync issues.')]
+        for i,(title,body) in enumerate(junk):
+            self.assertIsNone(fl(title,body,'j%d'%i),title)
+    def test_freelancer_real_projects_kept(self):
+        src=dict(name='Freelancer.com',kind='freelancer',buyer_board=True)
+        for i,(title,body) in enumerate([
+                ('Build AI Marketing Intelligence Platform','Build a web platform that gathers marketing data and uses AI to report on our website traffic.'),
+                ('DevOps CRM Marketing Automation','Automate our CRM follow-up emails and connect it to our website forms and Zapier.'),
+                ('Shopify Store Redesign for Increased Sales','Redesign my Shopify store theme and checkout pages for my small online business.'),
+                ('Build AI Customer Support Chatbot','Build an AI chatbot for our website that answers customer support questions.'),
+                ('Professional Services Website Design','I need a new website for my consulting firm. The site helps visitors understand what I offer and has a contact form.'),
+                ('Small custom web app (MVP): user login, one core feature + admin dashboard','Build a small web app MVP with user login and an admin dashboard.')]):
+            r=dict(row(body,link='https://www.freelancer.com/projects/k%d'%i),title=title,client_market='United States',client_budget='Budget: $250 - $750 USD')
+            self.assertIsNotNone(rank.assess(rank.normal(r,src),NOW,CFG),title)
     def test_one_off_projects_still_pass(self):
         for text in ('Need a new website for my plumbing business in Leeds. Budget £1,200, one-off project',
                      'Looking to hire someone to build a booking website for our clinic. Budget $1,500. Open to long-term collaboration if it goes well',
