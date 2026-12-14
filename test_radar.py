@@ -302,7 +302,7 @@ class Readers(unittest.TestCase):
         self.assertIsNotNone(score('Need someone to build a website and set up SEO for my roofing business, $900'))
     def test_paid_build_requests_only(self):
         cfg=json.loads((radar.ROOT/'settings.json').read_text())
-        src=next(x for x in cfg['sources'] if x['name']=='n8n build requests')
+        src=next(x for x in cfg['sources'] if x['name']=='Activepieces')
         need=re.compile(src['require'],re.I)
         self.assertIsNone(need.search('Template rejected twice as too basic: invoice checker with code-based checks'))
         self.assertIsNone(need.search('Automating SERP keyword clustering in n8n: caching top-10 URLs'))
@@ -596,6 +596,16 @@ class Workflow(unittest.TestCase):
         feed=json.loads((site/'feed.json').read_text())
         self.assertGreaterEqual(feed['meta']['count'],1)
         self.assertNotIn('signals', feed['meta'])
+
+    def test_a_removed_forum_drops_its_stored_posts(self):
+        src=dict(kind='forum',name='n8n',buyer_board=True)
+        radar.ingest(self.db,[row('Need an n8n workflow built. Budget £550')],src,NOW,CFG)
+        self.assertEqual(radar.ranked(self.db,CFG,NOW),[])
+        kept=dict(kind='forum',name='Make',buyer_board=True)
+        radar.ingest(self.db,[row('Need a Make.com scenario built. Budget £550',link='https://example.org/make')],kept,NOW,CFG)
+        sources={p['source'] for p in radar.ranked(self.db,CFG,NOW)}
+        self.assertIn('Make',sources)
+        self.assertNotIn('n8n',sources)
     def test_high_ticket_and_small_budgets(self):
         p=score('Looking to hire someone to build a booking website for our clinic. Budget $1,500')
         self.assertTrue(p['high_ticket'])

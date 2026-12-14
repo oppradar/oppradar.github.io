@@ -4,8 +4,6 @@
   "min_score": 40,
   "sources": [
     {"name": "Make", "kind": "forum", "url": "https://community.make.com/c/hire-a-pro/hire-help/74.json", "minutes": 5, "buyer_board": true},
-    {"name": "n8n", "locked_board": true, "kind": "forum", "url": "https://community.n8n.io/c/jobs/13.json", "minutes": 5, "buyer_board": true},
-    {"name": "n8n build requests", "kind": "forum", "url": "https://community.n8n.io/c/help-me-build-my-workflow/36.json", "minutes": 15, "buyer_board": true, "require": "\\b(?:willing to pay|happy to pay|will pay|paid (?:help|project|gig|work|task)|budget (?:is|of|for)|my budget|(?:looking to|want to|need to) hire|hire (?:a|an|someone)|for hire|freelancer? (?:needed|wanted)|compensat\\w+)\\b|[$£€]\\s?\\d"},
     {"name": "Activepieces", "kind": "forum", "url": "https://community.activepieces.com/c/marketplace/8.json", "minutes": 15, "buyer_board": true, "require": "\\b(?:willing to pay|happy to pay|will pay|paid (?:help|project|gig|work|task)|budget (?:is|of|for)|my budget|(?:looking to|want to|need to) hire|hire (?:a|an|someone)|for hire|freelancer? (?:needed|wanted)|compensat\\w+)\\b|[$£€]\\s?\\d"},
     {"name": "Latenode", "kind": "forum", "url": "https://community.latenode.com/c/find-the-perfect-partner-to-support-your-business-needs/9.json", "minutes": 15, "buyer_board": true, "require": "\\b(?:willing to pay|happy to pay|will pay|paid (?:help|project|gig|work|task)|budget (?:is|of|for)|my budget|(?:looking to|want to|need to) hire|hire (?:a|an|someone)|for hire|freelancer? (?:needed|wanted)|compensat\\w+)\\b|[$£€]\\s?\\d"},
     {"name": "Bubble", "kind": "forum", "url": "https://forum.bubble.io/c/jobs-freelance/13.json", "minutes": 5},

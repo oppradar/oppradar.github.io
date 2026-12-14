@@ -220,11 +220,14 @@ def inbox(db,folder,cfg,now):
 
 def ranked(db,cfg,now):
     records=[]
+    enabled={x['name'] for x in cfg['sources'] if x.get('enabled',True)}
     off={x['name'] for x in cfg['sources'] if not x.get('enabled',True)}
     for r in db.execute('SELECT * FROM posts'):  # assess() applies the age limit, except to open tenders
         p=json.loads(r['data'])
-        if p['source'] in off:
-            continue  # stored before its source was switched off
+        # Drop a source that was switched off, and a forum that was removed entirely.
+        # Imported files are not in settings.json and still belong in the feed.
+        if p['source'] in off or (p.get('kind')!='import' and p['source'] not in enabled):
+            continue
         source=next((x for x in cfg['sources'] if x['name']==p['source']),None)
         if source:
             p['require']=source.get('require')
