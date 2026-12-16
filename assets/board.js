@@ -714,10 +714,13 @@ function change(){
   for(const [k,id,label] of [['region','#region','#selectedRegion'],['sort','#sort','#selectedSort']]){
     $(id).value=state[k];$(label).textContent=$(id).selectedOptions[0]?.text||state[k];
   }
+  writeHash();
+  render();
+}
+function writeHash(){
   const hash=new URLSearchParams();
   for(const k in defaults)if(state[k]!==defaults[k])hash.set(k,state[k]);
   history.replaceState(null,'',location.pathname+location.search+(hash.toString()?'#'+hash:''));
-  render();
 }
 function load(){
   byId=new Map(data.items.map(p=>[p.id,p]));
@@ -773,7 +776,20 @@ $('#overview').onclick=()=>{
 };
 $('#more').onclick=()=>{size+=15;render()};
 new IntersectionObserver(es=>{if(es.some(e=>e.isIntersecting)&&!$('#more').hidden){size+=15;render()}},{rootMargin:'400px'}).observe($('#more'));
-window.onhashchange=init;
+// A new address after # (Back, Forward, a pasted link or an in-page link) re-reads the filters.
+// The list keeps the leads already loaded when the filters are unchanged, and in-page links
+// (#list, #post, #privacy) never reset the filters.
+window.onhashchange=()=>{
+  const h=location.hash.slice(1);
+  if(h==='list'||h==='post'||h==='privacy'){
+    writeHash();
+    if(h==='post')postProject();else if(h==='privacy')privacy();
+    return;
+  }
+  const before=JSON.stringify(state),keep=size;
+  init();
+  if(JSON.stringify(state)===before&&keep>size){size=keep;render()}
+};
 
 // ---------- Keyboard ----------
 function focusCard(d){
